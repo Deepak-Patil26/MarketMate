@@ -473,6 +473,13 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-[#F5F2EB] flex">
+      <a
+        href="#dashboard-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:bg-[#315BDB] focus:text-white focus:rounded-lg focus:text-xs focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-60 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
@@ -652,7 +659,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                     <a
                       href="/api/docs"
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       onClick={() => setUserMenuOpen(false)}
                       className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-[#52504C] hover:text-[#171717] hover:bg-[#F5F2EB] rounded-lg"
                     >
@@ -676,7 +683,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Page Viewport */}
-        <main className="flex-1 px-4 sm:px-6 lg:px-10 py-6 sm:py-8 max-w-[1320px] w-full mx-auto">
+        <main
+          id="dashboard-main"
+          className="flex-1 px-4 sm:px-6 lg:px-10 py-6 sm:py-8 max-w-[1320px] w-full mx-auto"
+        >
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 5 }}
@@ -700,6 +710,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             onClick={() => setSearchOpen(false)}
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Workspace search"
               initial={{ opacity: 0, y: -8, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.98 }}

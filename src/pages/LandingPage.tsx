@@ -507,6 +507,13 @@ export default function LandingPage() {
 
   return (
     <div ref={pageRef} className="min-h-screen bg-[#F5F2EB] text-[#171717]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:bg-[#315BDB] focus:text-white focus:rounded-lg focus:text-xs focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* Scroll Progress Bar */}
       <motion.div
         style={{ scaleX }}
@@ -577,6 +584,8 @@ export default function LandingPage() {
               onClick={() => setMobileMenu((v) => !v)}
               className="md:hidden p-1.5 text-[#52504C] hover:text-[#171717]"
               aria-label="Toggle navigation"
+              aria-expanded={mobileMenu}
+              aria-controls="landing-mobile-nav"
             >
               {mobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -586,6 +595,7 @@ export default function LandingPage() {
         <AnimatePresence>
           {mobileMenu && (
             <motion.div
+              id="landing-mobile-nav"
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
@@ -634,11 +644,12 @@ export default function LandingPage() {
         </AnimatePresence>
       </header>
 
-      {/* 1. Editorial Hero on Warm Ivory — Staggered Masked Typography + Layered Parallax */}
-      <section
-        ref={heroSectionRef}
-        className="relative bg-[#F5F2EB] border-b border-[#E4DFD6] overflow-hidden"
-      >
+      <main id="main-content">
+        {/* 1. Editorial Hero on Warm Ivory — Staggered Masked Typography + Layered Parallax */}
+        <section
+          ref={heroSectionRef}
+          className="relative bg-[#F5F2EB] border-b border-[#E4DFD6] overflow-hidden"
+        >
         {/* Subtle Editorial Architectural Grid Overlay */}
         <div
           aria-hidden="true"
@@ -1401,6 +1412,7 @@ export default function LandingPage() {
           </RevealBlock>
         </div>
       </section>
+      </main>
 
       {/* Quiet Footer */}
       <footer className="bg-[#171717] text-[#A7A29A]">
@@ -1427,7 +1439,7 @@ export default function LandingPage() {
             <a
               href="/api/docs"
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="hover:text-[#F5F2EB] transition-colors"
             >
               Swagger API Docs

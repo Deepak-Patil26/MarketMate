@@ -205,8 +205,11 @@ router.post(
       if (!records.length) {
         throw new AppError('CSV file has no metric rows.', 400, 'EMPTY_CSV');
       }
+      if (records.length > 1000) {
+        throw new AppError('Maximum 1,000 metric rows per CSV import.', 400, 'CSV_TOO_LARGE');
+      }
 
-      let importedCount = 0;
+      const docsToInsert = [];
       const errors: Array<{ row: number; message: string }> = [];
 
       for (let i = 0; i < records.length; i++) {
@@ -239,7 +242,7 @@ router.post(
           continue;
         }
 
-        await CampaignMetric.create({
+        docsToInsert.push({
           businessId: req.user!.businessId,
           campaignId: campaign._id,
           productId: campaign.productId || null,
@@ -251,13 +254,14 @@ router.post(
           engagement: parsed.data.engagement,
           spend: parsed.data.spend,
           revenue: parsed.data.revenue ?? null,
-          source: 'imported',
+          source: 'imported' as const,
           notes: parsed.data.notes,
         });
-        importedCount++;
       }
 
+      const importedCount = docsToInsert.length;
       if (importedCount > 0) {
+        await CampaignMetric.insertMany(docsToInsert, { ordered: false });
         await logActivity({
           businessId: req.user!.businessId,
           userId: req.user!.id,

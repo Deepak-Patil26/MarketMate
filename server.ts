@@ -7,7 +7,9 @@ import { connectDatabase, disconnectDatabase } from './server/config/db.ts';
 import { createApp } from './server/app.ts';
 
 async function bootstrap() {
-  await connectDatabase();
+  connectDatabase().catch((err) => {
+    console.error('Database initialization error:', err);
+  });
 
   const app = createApp();
   const isProd = env.nodeEnv === 'production';

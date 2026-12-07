@@ -20,6 +20,7 @@ export default function SettingsPage() {
 
   const [integrations, setIntegrations] = useState<{
     geminiApiConfigured: boolean;
+    persistentDatabaseConfigured?: boolean;
     smtpConfigured: boolean;
     socialPublishingConnected: boolean;
     paymentGatewayConnected: boolean;
@@ -286,6 +287,18 @@ export default function SettingsPage() {
                   }`}
                 >
                   {integrations.geminiApiConfigured ? 'Configured' : 'API Key Not Configured'}
+                </span>
+              </div>
+              <div className="px-4 py-3 flex items-center justify-between gap-4">
+                <span className="text-[#171717]">MongoDB Persistence Layer</span>
+                <span
+                  className={`text-xs font-medium ${
+                    integrations.persistentDatabaseConfigured ? 'text-[#315BDB]' : 'text-[#76726A]'
+                  }`}
+                >
+                  {integrations.persistentDatabaseConfigured
+                    ? 'External MONGODB_URI (Persistent)'
+                    : 'Embedded Container MongoDB (Set MONGODB_URI for cloud persistence)'}
                 </span>
               </div>
               <div className="px-4 py-3 flex items-center justify-between gap-4">

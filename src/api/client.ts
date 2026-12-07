@@ -16,6 +16,7 @@ export const apiClient = axios.create({
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
   },
 });
 
@@ -46,7 +47,14 @@ apiClient.interceptors.response.use(
       try {
         if (!refreshPromise) {
           refreshPromise = axios
-            .post('/api/auth/refresh', {}, { withCredentials: true })
+            .post(
+              '/api/auth/refresh',
+              {},
+              {
+                withCredentials: true,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+              }
+            )
             .then((res) => {
               const token = res.data?.data?.accessToken || null;
               setAccessToken(token);

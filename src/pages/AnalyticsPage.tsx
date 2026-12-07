@@ -142,6 +142,18 @@ export default function AnalyticsPage() {
     loadAnalytics();
   }, [loadAnalytics]);
 
+  useEffect(() => {
+    if (!logOpen && !csvOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (csvOpen) setCsvOpen(false);
+        else if (logOpen) setLogOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [logOpen, csvOpen]);
+
   const handleLogMetric = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingMetric(true);
@@ -569,6 +581,9 @@ export default function AnalyticsPage() {
             className="fixed inset-0 z-50 bg-[#171717]/40 backdrop-blur-[2px] flex items-center justify-center p-4"
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="log-metrics-modal-title"
               initial={{ opacity: 0, y: 12, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.97 }}
@@ -576,11 +591,14 @@ export default function AnalyticsPage() {
               className="bg-white border border-[#E4DFD6] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl"
             >
               <div className="flex items-center justify-between pb-3 border-b border-[#E4DFD6]">
-                <h2 className="text-lg font-bold text-[#171717]">Log Campaign Metrics</h2>
+                <h2 id="log-metrics-modal-title" className="text-lg font-bold text-[#171717]">
+                  Log Campaign Metrics
+                </h2>
                 <button
                   type="button"
                   onClick={() => setLogOpen(false)}
                   className="text-[#76726A] hover:text-[#171717]"
+                  aria-label="Close modal"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -728,6 +746,9 @@ export default function AnalyticsPage() {
             className="fixed inset-0 z-50 bg-[#171717]/40 backdrop-blur-[2px] flex items-center justify-center p-4"
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="csv-metrics-modal-title"
               initial={{ opacity: 0, y: 12, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.97 }}
@@ -735,11 +756,14 @@ export default function AnalyticsPage() {
               className="bg-white border border-[#E4DFD6] rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl"
             >
               <div className="flex items-center justify-between pb-3 border-b border-[#E4DFD6]">
-                <h2 className="text-lg font-bold text-[#171717]">Import Campaign Metrics CSV</h2>
+                <h2 id="csv-metrics-modal-title" className="text-lg font-bold text-[#171717]">
+                  Import Campaign Metrics CSV
+                </h2>
                 <button
                   type="button"
                   onClick={() => setCsvOpen(false)}
                   className="text-[#76726A] hover:text-[#171717]"
+                  aria-label="Close modal"
                 >
                   <X className="w-5 h-5" />
                 </button>

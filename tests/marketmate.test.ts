@@ -9,6 +9,7 @@ import {
 } from '../server/services/aiProvider.ts';
 import { classifyCustomerRuleBased } from '../server/services/segmentationService.ts';
 import { validateOfferCalculation } from '../server/services/offerService.ts';
+import { Subscription } from '../server/models/Subscription.ts';
 
 const mockAIProvider: AIProvider = {
   async generateMarketingContent(input) {
@@ -234,6 +235,7 @@ describe('MarketMate AI Backend & Business Logic Suite', () => {
       const res = await request(app).get('/api/health');
       expect(res.status).toBe(200);
       expect(res.body.data.database).toBe('connected');
+      expect(res.body.data.databaseMode).toBeTruthy();
     });
 
     it('registers owner A and ignores client-supplied role injection', async () => {
@@ -646,6 +648,106 @@ describe('MarketMate AI Backend & Business Logic Suite', () => {
         .set('Origin', 'https://untrusted.example.net');
       expect(untrustedRes.status).toBe(403);
       expect(untrustedRes.body.error.code).toBe('CORS_FORBIDDEN');
+    });
+
+    it('neutralizes CSV spreadsheet formula payloads on customer export', async () => {
+      const created = await request(app)
+        .post('/api/customers')
+        .set('Authorization', `Bearer ${ownerAToken}`)
+        .send({
+          name: "=CMD|'/C calc'!A0",
+          email: 'formula@test.com',
+          source: '@evil',
+          location: '=SUM(1,2)',
+          totalSpending: 10,
+          purchaseCount: 1,
+          consentMarketing: true,
+        });
+      expect(created.status).toBe(201);
+
+      const exportRes = await request(app)
+        .get('/api/customers/export')
+        .set('Authorization', `Bearer ${ownerAToken}`);
+      expect(exportRes.status).toBe(200);
+      expect(exportRes.text).toContain("'=CMD|'/C calc'!A0");
+      expect(exportRes.text).toContain("'@evil");
+      expect(exportRes.text).toContain('"\'=SUM(1,2)"');
+    });
+
+    it('rejects unsafe javascript/data URLs in product imageUrl and business socialLinks', async () => {
+      const badProduct = await request(app)
+        .post('/api/products')
+        .set('Authorization', `Bearer ${ownerAToken}`)
+        .send({
+          name: 'Unsafe Link Item',
+          description: 'Item testing URL validation rules',
+          category: 'Test',
+          price: 12,
+          imageUrl: 'javascript:alert(1)',
+        });
+      expect(badProduct.status).toBe(400);
+
+      const badSocial = await request(app)
+        .put('/api/businesses/me')
+        .set('Authorization', `Bearer ${ownerAToken}`)
+        .send({
+          socialLinks: {
+            instagram: 'javascript:alert(1)',
+          },
+        });
+      expect(badSocial.status).toBe(400);
+    });
+
+    it('enforces monthly AI quota limits with 429 AI_QUOTA_LIMIT_REACHED', async () => {
+      const meB = await request(app)
+        .get('/api/businesses/me')
+        .set('Authorization', `Bearer ${ownerBToken}`);
+      const businessBId = meB.body.data.business._id;
+
+      await Subscription.updateOne(
+        { businessId: businessBId },
+        { $set: { aiGenerationsUsed: 25, monthlyAiLimit: 25 } }
+      );
+
+      const blocked = await request(app)
+        .post('/api/content/generate')
+        .set('Authorization', `Bearer ${ownerBToken}`)
+        .send({
+          platform: 'Instagram',
+          contentType: 'Social media captions',
+          tone: 'Friendly',
+          language: 'English',
+          objective: 'Test quota cap',
+          targetAudience: 'Local shoppers',
+        });
+
+      expect(blocked.status).toBe(429);
+      expect(blocked.body.error.code).toBe('AI_QUOTA_LIMIT_REACHED');
+    });
+
+    it('blocks cross-site cookie refresh requests and rejects NoSQL operator injection', async () => {
+      const corsBlocked = await request(app)
+        .post('/api/auth/refresh')
+        .set('Origin', 'https://attacker.example.com')
+        .send({});
+      expect(corsBlocked.status).toBe(403);
+      expect(corsBlocked.body.error.code).toBe('CORS_FORBIDDEN');
+
+      const csrfBlocked = await request(app)
+        .post('/api/auth/refresh')
+        .set('Sec-Fetch-Site', 'cross-site')
+        .send({});
+      expect(csrfBlocked.status).toBe(403);
+      expect(csrfBlocked.body.error.code).toBe('CSRF_BLOCKED');
+
+      const nosqlBlocked = await request(app)
+        .post('/api/auth/login')
+        .send({
+          email: { $gt: '' },
+          password: 'Password123!',
+        });
+      expect(nosqlBlocked.status).toBe(400);
+      expect(nosqlBlocked.body.error.code).toBe('UNSAFE_INPUT');
     });
   });
 });

@@ -20,6 +20,12 @@ import { useAuth } from '../context/AuthContext.tsx';
 import { useToast } from '../context/ToastContext.tsx';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 
+function isSafeImageUrl(url?: string): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return trimmed.startsWith('/uploads/') || /^https?:\/\//i.test(trimmed);
+}
+
 interface ProductItem {
   _id: string;
   name: string;
@@ -104,6 +110,15 @@ export default function ProductsPage() {
   useEffect(() => {
     fetchProducts();
   }, [fetchProducts]);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalOpen]);
 
   const openCreate = () => {
     setEditing(null);
@@ -312,7 +327,7 @@ export default function ProductsPage() {
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-lg bg-[#ECE8DF] border border-[#E4DFD6] flex items-center justify-center overflow-hidden shrink-0">
-                          {p.imageUrl ? (
+                          {isSafeImageUrl(p.imageUrl) ? (
                             <img
                               src={p.imageUrl}
                               alt={p.name}
@@ -395,7 +410,7 @@ export default function ProductsPage() {
             >
               <div>
                 <div className="aspect-[16/9] bg-[#ECE8DF] border-b border-[#E4DFD6] flex items-center justify-center overflow-hidden">
-                  {p.imageUrl ? (
+                  {isSafeImageUrl(p.imageUrl) ? (
                     <img
                       src={p.imageUrl}
                       alt={p.name}
@@ -466,6 +481,9 @@ export default function ProductsPage() {
             className="fixed inset-0 z-50 bg-[#171717]/40 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="product-modal-title"
               initial={{ opacity: 0, y: 12, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.97 }}
@@ -473,13 +491,14 @@ export default function ProductsPage() {
               className="bg-white border border-[#E4DFD6] rounded-xl max-w-xl w-full p-6 space-y-4 my-8 shadow-xl"
             >
             <div className="flex items-center justify-between pb-3 border-b border-[#E4DFD6]">
-              <h2 className="font-display text-lg font-bold text-[#171717]">
+              <h2 id="product-modal-title" className="font-display text-lg font-bold text-[#171717]">
                 {editing ? 'Edit Product / Service' : 'Add Product / Service'}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
                 className="p-1 text-[#76726A] hover:text-[#171717]"
+                aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
               </button>

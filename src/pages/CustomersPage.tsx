@@ -93,6 +93,19 @@ export default function CustomersPage() {
     loadCustomers();
   }, [loadCustomers]);
 
+  useEffect(() => {
+    if (!detailTarget && !addOpen && !csvOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (csvOpen) setCsvOpen(false);
+        else if (addOpen) setAddOpen(false);
+        else if (detailTarget) setDetailTarget(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [detailTarget, addOpen, csvOpen]);
+
   const handleAddCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -376,6 +389,9 @@ export default function CustomersPage() {
               onClick={() => setDetailTarget(null)}
             />
             <motion.aside
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="customer-drawer-title"
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
@@ -389,7 +405,7 @@ export default function CustomersPage() {
                     <p className="text-xs font-semibold text-[#315BDB]">
                       {SEGMENT_LABELS[detailTarget.segmentCode] || detailTarget.segmentCode} Segment
                     </p>
-                    <h2 className="text-xl font-bold text-[#171717] mt-0.5">
+                    <h2 id="customer-drawer-title" className="text-xl font-bold text-[#171717] mt-0.5">
                       {detailTarget.name}
                     </h2>
                     <p className="text-xs text-[#76726A] mt-0.5">
@@ -513,6 +529,9 @@ export default function CustomersPage() {
             className="fixed inset-0 z-50 bg-[#171717]/40 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="add-customer-modal-title"
               initial={{ opacity: 0, scale: 0.97, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.97, y: 6 }}
@@ -520,11 +539,14 @@ export default function CustomersPage() {
               className="bg-white border border-[#E4DFD6] rounded-2xl max-w-lg w-full p-6 space-y-4 my-8 shadow-xl"
             >
             <div className="flex items-center justify-between pb-3 border-b border-[#E4DFD6]">
-              <h2 className="text-lg font-bold text-[#171717]">Add Customer</h2>
+              <h2 id="add-customer-modal-title" className="text-lg font-bold text-[#171717]">
+                Add Customer
+              </h2>
               <button
                 type="button"
                 onClick={() => setAddOpen(false)}
                 className="text-[#76726A] hover:text-[#171717]"
+                aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -683,6 +705,9 @@ export default function CustomersPage() {
             className="fixed inset-0 z-50 bg-[#171717]/40 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="csv-customer-modal-title"
               initial={{ opacity: 0, scale: 0.97, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.97, y: 6 }}
@@ -690,11 +715,14 @@ export default function CustomersPage() {
               className="bg-white border border-[#E4DFD6] rounded-2xl max-w-xl w-full p-6 space-y-4 my-8 shadow-xl"
             >
             <div className="flex items-center justify-between pb-3 border-b border-[#E4DFD6]">
-              <h2 className="text-lg font-bold text-[#171717]">Import Customers from CSV</h2>
+              <h2 id="csv-customer-modal-title" className="text-lg font-bold text-[#171717]">
+                Import Customers from CSV
+              </h2>
               <button
                 type="button"
                 onClick={() => setCsvOpen(false)}
                 className="text-[#76726A] hover:text-[#171717]"
+                aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
               </button>

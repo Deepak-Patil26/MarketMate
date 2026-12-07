@@ -29,13 +29,20 @@ const businessSchema = z.object({
     ),
   socialLinks: z
     .object({
-      instagram: z.string().trim().optional().default(''),
-      facebook: z.string().trim().optional().default(''),
-      whatsapp: z.string().trim().optional().default(''),
-      linkedin: z.string().trim().optional().default(''),
-      x: z.string().trim().optional().default(''),
-      googleBusiness: z.string().trim().optional().default(''),
+      instagram: z.string().trim().max(300).optional().default(''),
+      facebook: z.string().trim().max(300).optional().default(''),
+      whatsapp: z.string().trim().max(300).optional().default(''),
+      linkedin: z.string().trim().max(300).optional().default(''),
+      x: z.string().trim().max(300).optional().default(''),
+      googleBusiness: z.string().trim().max(300).optional().default(''),
     })
+    .refine(
+      (links) =>
+        Object.values(links).every(
+          (val) => !val || !/^(javascript|data|vbscript):/i.test(val.trim())
+        ),
+      'Social links cannot use unsafe URL schemes'
+    )
     .optional()
     .default({
       instagram: '',

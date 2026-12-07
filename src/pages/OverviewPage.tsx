@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { animate, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   Wand2,
   ArrowUpRight,
@@ -10,6 +10,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { apiClient } from '../api/client.ts';
+import { AnimatedCount } from '../components/MotionPrimitives.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
 
 interface OverviewData {
@@ -55,19 +56,6 @@ function getTimeGreeting() {
   if (hour < 12) return 'Good morning';
   if (hour < 17) return 'Good afternoon';
   return 'Good evening';
-}
-
-function CountUp({ value }: { value: number }) {
-  const [display, setDisplay] = useState(0);
-  useEffect(() => {
-    const controls = animate(0, value, {
-      duration: 0.65,
-      ease: [0.16, 1, 0.3, 1],
-      onUpdate: (v) => setDisplay(Math.round(v)),
-    });
-    return () => controls.stop();
-  }, [value]);
-  return <>{display.toLocaleString()}</>;
 }
 
 export default function OverviewPage() {
@@ -202,7 +190,7 @@ export default function OverviewPage() {
             >
               <p className="text-xs font-medium text-[#76726A]">Active Campaigns</p>
               <p className="text-2xl font-bold text-[#171717] mt-1.5 tabular-nums">
-                <CountUp value={data?.analytics.campaigns.active ?? 0} />
+                <AnimatedCount value={data?.analytics.campaigns.active ?? 0} />
               </p>
               <p className="text-xs text-[#52504C] mt-1 tabular-nums">
                 {data?.analytics.campaigns.total ?? 0} total planned ·{' '}
@@ -216,7 +204,7 @@ export default function OverviewPage() {
             >
               <p className="text-xs font-medium text-[#76726A]">Recorded Clicks</p>
               <p className="text-2xl font-bold text-[#171717] mt-1.5 tabular-nums">
-                <CountUp value={data?.analytics.kpis.totalClicks ?? 0} />
+                <AnimatedCount value={data?.analytics.kpis.totalClicks ?? 0} />
               </p>
               <p className="text-xs text-[#52504C] mt-1 tabular-nums">
                 {data?.analytics.hasMetricData
@@ -231,7 +219,7 @@ export default function OverviewPage() {
             >
               <p className="text-xs font-medium text-[#76726A]">Customer Directory</p>
               <p className="text-2xl font-bold text-[#171717] mt-1.5 tabular-nums">
-                <CountUp value={data?.totalCustomers ?? 0} />
+                <AnimatedCount value={data?.totalCustomers ?? 0} />
               </p>
               <p className="text-xs text-[#52504C] mt-1">
                 Classified via rule-based segments
@@ -244,7 +232,7 @@ export default function OverviewPage() {
             >
               <p className="text-xs font-medium text-[#76726A]">Catalog & Credits</p>
               <p className="text-2xl font-bold text-[#171717] mt-1.5 tabular-nums">
-                <CountUp value={data?.totalProducts ?? 0} />{' '}
+                <AnimatedCount value={data?.totalProducts ?? 0} />{' '}
                 <span className="text-sm font-normal text-[#76726A]">items</span>
               </p>
               <p className="text-xs text-[#315BDB] mt-1 font-mono tabular-nums">

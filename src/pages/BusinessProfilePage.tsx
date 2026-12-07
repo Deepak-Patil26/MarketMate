@@ -7,6 +7,12 @@ import { apiClient, getApiErrorMessage } from '../api/client.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useToast } from '../context/ToastContext.tsx';
 
+function isSafeImageUrl(url?: string): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return trimmed.startsWith('/uploads/') || /^https?:\/\//i.test(trimmed);
+}
+
 const CATEGORIES = [
   'Restaurant',
   'Cafe',
@@ -135,10 +141,10 @@ export default function BusinessProfilePage() {
         <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-xl border border-[#E4DFD6] bg-[#F5F2EB] flex items-center justify-center overflow-hidden shrink-0">
-              {business?.logoUrl ? (
+              {isSafeImageUrl(business?.logoUrl) ? (
                 <img
-                  src={business.logoUrl}
-                  alt={business.name}
+                  src={business?.logoUrl}
+                  alt={business?.name || 'Business logo'}
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"
                 />

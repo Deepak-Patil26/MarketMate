@@ -10,6 +10,7 @@ import { sanitizeNoSql } from './middleware/validate.ts';
 import { apiRateLimiter } from './middleware/rateLimit.ts';
 import { UPLOADS_DIR } from './middleware/upload.ts';
 import { AppError, errorHandler, notFoundHandler } from './middleware/errorHandler.ts';
+import { ensureDatabaseConnected } from './config/db.ts';
 
 import healthRouter from './routes/health.ts';
 import authRouter from './routes/auth.ts';
@@ -90,6 +91,20 @@ export function createApp() {
 
   app.use('/api', apiCors, apiRateLimiter);
   app.use('/api/health', healthRouter);
+  app.get('/api/docs.json', (_req, res) => {
+    res.json(swaggerSpec);
+  });
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
+  app.use('/api', async (_req, _res, next) => {
+    try {
+      await ensureDatabaseConnected();
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.use('/api/auth', authRouter);
   app.use('/api/users', usersRouter);
   app.use('/api/businesses', businessesRouter);
@@ -103,11 +118,6 @@ export function createApp() {
   app.use('/api/insights', insightsRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/settings', settingsRouter);
-
-  app.get('/api/docs.json', (_req, res) => {
-    res.json(swaggerSpec);
-  });
-  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
   app.use('/api', notFoundHandler);
   app.use(errorHandler);

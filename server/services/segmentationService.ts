@@ -185,33 +185,51 @@ export async function recomputeSegmentsForBusiness(businessId: string) {
     price_sensitive: { count: 0, revenue: 0 },
   };
 
+  const customerOps = [];
   for (const customer of customers) {
     const result = classifyCustomerRuleBased(customer, highValueThreshold);
     const segId = segmentDocs.get(result.segmentCode) || null;
-    customer.segmentCode = result.segmentCode;
-    customer.segmentReason = result.reason;
-    customer.segmentId = segId;
-    await customer.save();
+    customerOps.push({
+      updateOne: {
+        filter: { _id: customer._id },
+        update: {
+          $set: {
+            segmentCode: result.segmentCode,
+            segmentReason: result.reason,
+            segmentId: segId,
+          },
+        },
+      },
+    });
 
     stats[result.segmentCode].count += 1;
     stats[result.segmentCode].revenue += customer.totalSpending || 0;
   }
 
-  for (const [code, bucket] of Object.entries(stats) as Array<
-    [SegmentCode, { count: number; revenue: number }]
-  >) {
-    await CustomerSegment.updateOne(
-      { businessId: bId, code },
-      {
+  if (customerOps.length > 0) {
+    await Customer.bulkWrite(customerOps, { ordered: false });
+  }
+
+  const now = new Date();
+  const segmentOps = (
+    Object.entries(stats) as Array<[SegmentCode, { count: number; revenue: number }]>
+  ).map(([code, bucket]) => ({
+    updateOne: {
+      filter: { businessId: bId, code },
+      update: {
         $set: {
           customerCount: bucket.count,
           totalRevenue: Number(bucket.revenue.toFixed(2)),
           averageSpend:
             bucket.count > 0 ? Number((bucket.revenue / bucket.count).toFixed(2)) : 0,
-          lastComputedAt: new Date(),
+          lastComputedAt: now,
         },
-      }
-    );
+      },
+    },
+  }));
+
+  if (segmentOps.length > 0) {
+    await CustomerSegment.bulkWrite(segmentOps, { ordered: false });
   }
 
   return CustomerSegment.find({ businessId: bId }).sort({ customerCount: -1, name: 1 }).lean();

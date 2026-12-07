@@ -183,6 +183,15 @@ export default function CampaignPlannerPage() {
     loadAll();
   }, [loadAll]);
 
+  useEffect(() => {
+    if (!modalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalOpen]);
+
   const togglePlatform = (p: string) => {
     const next = selectedPlatforms.includes(p)
       ? selectedPlatforms.filter((x) => x !== p)
@@ -764,6 +773,9 @@ export default function CampaignPlannerPage() {
             className="fixed inset-0 z-50 bg-[#171717]/40 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="campaign-modal-title"
               initial={{ opacity: 0, scale: 0.97, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.97, y: 6 }}
@@ -771,11 +783,14 @@ export default function CampaignPlannerPage() {
               className="bg-white border border-[#E4DFD6] rounded-2xl max-w-2xl w-full p-6 space-y-5 my-8 shadow-xl"
             >
             <div className="flex items-center justify-between pb-3 border-b border-[#E4DFD6]">
-              <h2 className="text-lg font-bold text-[#171717]">Plan New Marketing Campaign</h2>
+              <h2 id="campaign-modal-title" className="text-lg font-bold text-[#171717]">
+                Plan New Marketing Campaign
+              </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
                 className="text-[#76726A] hover:text-[#171717]"
+                aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
               </button>

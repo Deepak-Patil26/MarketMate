@@ -36,6 +36,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
         subscription,
         integrations: {
           geminiApiConfigured: Boolean(process.env.GEMINI_API_KEY),
+          persistentDatabaseConfigured: Boolean(process.env.MONGODB_URI),
           smtpConfigured: Boolean(process.env.SMTP_HOST),
           socialPublishingConnected: false,
           paymentGatewayConnected: false,

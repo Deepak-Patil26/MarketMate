@@ -542,12 +542,22 @@ export default function ContentStudioPage() {
                     </div>
                   ) : (
                     <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Edit marketing copy inline"
                       onClick={() => {
                         setDraftBody(currentVar.body);
                         setIsEditingInline(true);
                       }}
-                      title="Click anywhere in copy to edit inline"
-                      className="group relative rounded-lg p-4 -mx-4 hover:bg-[#F5F2EB] transition-colors cursor-text"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setDraftBody(currentVar.body);
+                          setIsEditingInline(true);
+                        }
+                      }}
+                      title="Click or press Enter to edit inline"
+                      className="group relative rounded-lg p-4 -mx-4 hover:bg-[#F5F2EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BDB] transition-colors cursor-text"
                     >
                       <p className="text-[15px] text-[#171717] whitespace-pre-line leading-relaxed">
                         {currentVar.body}

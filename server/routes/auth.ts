@@ -47,6 +47,55 @@ function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
+function timingSafeMatch(a: string, b: string): boolean {
+  const digestA = crypto.createHash('sha256').update(a).digest();
+  const digestB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(digestA, digestB);
+}
+
+function isTrustedCookieOrigin(req: Request): boolean {
+  const rawOrigin = req.headers.origin;
+  const origin = Array.isArray(rawOrigin) ? rawOrigin[0] : rawOrigin;
+  if (!origin) return false;
+  try {
+    const originUrl = new URL(origin);
+    const rawHost = req.headers['x-forwarded-host'] || req.headers.host || '';
+    const hostValue = Array.isArray(rawHost) ? rawHost[0] : rawHost;
+    const requestHost = hostValue.split(',')[0].trim();
+    if (requestHost && originUrl.host === requestHost) return true;
+    if (
+      origin === env.appUrl ||
+      env.corsOrigins.includes(origin) ||
+      originUrl.hostname === 'localhost' ||
+      originUrl.hostname === '127.0.0.1' ||
+      originUrl.hostname.endsWith('.run.app') ||
+      originUrl.hostname.endsWith('.ai.studio') ||
+      originUrl.hostname.endsWith('.aistudio.google.com')
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+function verifyCookieCsrf(req: Request): void {
+  const secFetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+  const hasXhrHeader =
+    String(req.headers['x-requested-with'] || '').toLowerCase() === 'xmlhttprequest';
+  const hasOrigin = Boolean(req.headers.origin);
+  const trustedOrigin = isTrustedCookieOrigin(req);
+
+  if (hasOrigin && !trustedOrigin) {
+    throw new AppError('Cross-origin cookie request rejected.', 403, 'CSRF_BLOCKED');
+  }
+
+  if (secFetchSite === 'cross-site' && !hasXhrHeader && !trustedOrigin) {
+    throw new AppError('Cross-site cookie request rejected.', 403, 'CSRF_BLOCKED');
+  }
+}
+
 function signAccessToken(userId: string, role: string): string {
   return jwt.sign({ sub: userId, role, type: 'access' }, env.jwtAccessSecret, {
     expiresIn: '15m',
@@ -186,7 +235,7 @@ router.post(
 
       // Support optional env-configured admin login if no DB admin exists or matches env
       if (env.adminEmail && env.adminPasscode && email === env.adminEmail.toLowerCase()) {
-        if (password === env.adminPasscode) {
+        if (timingSafeMatch(password, env.adminPasscode)) {
           let adminUser = await User.findOne({ email }).select('+passwordHash');
           if (!adminUser) {
             const hash = await bcrypt.hash(password, 10);
@@ -318,6 +367,7 @@ router.post(
 // Refresh token rotation
 router.post('/refresh', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    verifyCookieCsrf(req);
     const rawRefresh = req.cookies?.mm_refresh;
     if (!rawRefresh || typeof rawRefresh !== 'string') {
       throw new AppError('No refresh session found.', 401, 'NO_REFRESH_TOKEN');
@@ -385,6 +435,7 @@ router.post('/refresh', async (req: Request, res: Response, next: NextFunction) 
 // Logout
 router.post('/logout', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    verifyCookieCsrf(req);
     const rawRefresh = req.cookies?.mm_refresh;
     if (rawRefresh && typeof rawRefresh === 'string') {
       await RefreshToken.updateOne(

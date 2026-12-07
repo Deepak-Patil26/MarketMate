@@ -20,7 +20,16 @@ const productSchema = z
       .positive('Original price must be greater than 0')
       .nullable()
       .optional(),
-    imageUrl: z.string().trim().optional().default(''),
+    imageUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .optional()
+      .default('')
+      .refine(
+        (val) => !val || val.startsWith('/uploads/') || /^https?:\/\//i.test(val),
+        'Image URL must be an uploaded path or start with http:// or https://'
+      ),
     targetCustomer: z.string().trim().max(300).optional().default(''),
     features: z.array(z.string().trim()).optional().default([]),
     availability: z

@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { Business } from '../models/Business.ts';
 import { Campaign } from '../models/Campaign.ts';
 import { AIRecommendation } from '../models/AIRecommendation.ts';
-import { Subscription } from '../models/Subscription.ts';
 import { authenticate, requireBusiness } from '../middleware/auth.ts';
 import { aiRateLimiter } from '../middleware/rateLimit.ts';
 import { validateBody } from '../middleware/validate.ts';
@@ -11,6 +10,7 @@ import { AppError } from '../middleware/errorHandler.ts';
 import { getAnalyticsSummary } from '../services/analyticsService.ts';
 import { getAIProvider } from '../services/aiProvider.ts';
 import { logActivity } from '../services/activityService.ts';
+import { assertWithinAiQuota, recordAiQuotaUsage } from '../services/quotaService.ts';
 
 const router = Router();
 
@@ -120,6 +120,8 @@ router.post(
         )
         .join('\n');
 
+      await assertWithinAiQuota(req.user!.businessId!);
+
       const analysis = await getAIProvider().analyzeCampaignPerformance({
         businessName: business.name,
         businessCategory: business.category,
@@ -154,10 +156,7 @@ router.post(
         isFallback: false,
       });
 
-      await Subscription.updateOne(
-        { businessId: req.user!.businessId },
-        { $inc: { aiGenerationsUsed: 1 } }
-      );
+      await recordAiQuotaUsage(req.user!.businessId!);
 
       await logActivity({
         businessId: req.user!.businessId,

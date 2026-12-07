@@ -101,7 +101,11 @@ router.get('/export', async (req: Request, res: Response, next: NextFunction) =>
     const customers = await Customer.find(filter).sort({ createdAt: -1 }).lean();
 
     const escapeCsv = (val: unknown) => {
-      const s = String(val ?? '');
+      let s = String(val ?? '');
+      // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
+      if (/^[=+\-@\t\r]/.test(s)) {
+        s = `'${s}`;
+      }
       if (/[",\n\r]/.test(s)) {
         return `"${s.replace(/"/g, '""')}"`;
       }
@@ -244,7 +248,7 @@ router.post(
         consentMarketing: z.string().optional().default('false'),
       });
 
-      let importedCount = 0;
+      const docsToInsert = [];
       const errors: Array<{ row: number; message: string }> = [];
 
       for (let i = 0; i < records.length; i++) {
@@ -281,7 +285,7 @@ router.post(
             ? new Date(d.lastPurchaseDate)
             : null;
 
-        await Customer.create({
+        docsToInsert.push({
           businessId: req.user!.businessId,
           name: d.name,
           email: d.email,
@@ -302,10 +306,11 @@ router.post(
             sms: false,
           },
         });
-        importedCount++;
       }
 
+      const importedCount = docsToInsert.length;
       if (importedCount > 0) {
+        await Customer.insertMany(docsToInsert, { ordered: false });
         await recomputeSegmentsForBusiness(req.user!.businessId!);
         await logActivity({
           businessId: req.user!.businessId,

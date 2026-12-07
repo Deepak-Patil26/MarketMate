@@ -5,13 +5,13 @@ import { Product } from '../models/Product.ts';
 import { Campaign } from '../models/Campaign.ts';
 import { CampaignMetric } from '../models/CampaignMetric.ts';
 import { CampaignEvent } from '../models/CampaignEvent.ts';
-import { Subscription } from '../models/Subscription.ts';
 import { authenticate, requireBusiness } from '../middleware/auth.ts';
 import { aiRateLimiter } from '../middleware/rateLimit.ts';
 import { validateBody } from '../middleware/validate.ts';
 import { AppError } from '../middleware/errorHandler.ts';
 import { getAIProvider } from '../services/aiProvider.ts';
 import { logActivity } from '../services/activityService.ts';
+import { assertWithinAiQuota, recordAiQuotaUsage } from '../services/quotaService.ts';
 
 const router = Router();
 
@@ -68,19 +68,27 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
       .lean();
 
     const campaignIds = campaigns.map((c) => c._id);
-    const metricsAgg = await CampaignMetric.aggregate([
-      { $match: { businessId: campaigns[0]?.businessId || undefined, campaignId: { $in: campaignIds } } },
-      {
-        $group: {
-          _id: '$campaignId',
-          impressions: { $sum: '$impressions' },
-          clicks: { $sum: '$clicks' },
-          conversions: { $sum: '$conversions' },
-          spend: { $sum: '$spend' },
-          revenue: { $sum: { $ifNull: ['$revenue', 0] } },
-        },
-      },
-    ]);
+    const metricsAgg =
+      campaignIds.length > 0
+        ? await CampaignMetric.aggregate([
+            {
+              $match: {
+                businessId: campaigns[0].businessId,
+                campaignId: { $in: campaignIds },
+              },
+            },
+            {
+              $group: {
+                _id: '$campaignId',
+                impressions: { $sum: '$impressions' },
+                clicks: { $sum: '$clicks' },
+                conversions: { $sum: '$conversions' },
+                spend: { $sum: '$spend' },
+                revenue: { $sum: { $ifNull: ['$revenue', 0] } },
+              },
+            },
+          ])
+        : [];
 
     const metricMap = new Map(metricsAgg.map((m) => [String(m._id), m]));
     const items = campaigns.map((c) => ({
@@ -170,6 +178,7 @@ router.post(
       };
 
       if (req.body.generateWithAi) {
+        await assertWithinAiQuota(req.user!.businessId!);
         const generated = await getAIProvider().generateCampaignPlan({
           businessName: business.name,
           businessCategory: business.category,
@@ -201,10 +210,7 @@ router.post(
           executionSteps: generated.executionSteps,
         };
 
-        await Subscription.updateOne(
-          { businessId: req.user!.businessId },
-          { $inc: { aiGenerationsUsed: 1 } }
-        );
+        await recordAiQuotaUsage(req.user!.businessId!);
       }
 
       const campaign = await Campaign.create({
@@ -300,6 +306,8 @@ router.post('/:id/regenerate-plan', aiRateLimiter, async (req: Request, res: Res
       ? await Product.findOne({ _id: campaign.productId, businessId: req.user!.businessId }).lean()
       : null;
 
+    await assertWithinAiQuota(req.user!.businessId!);
+
     const generated = await getAIProvider().generateCampaignPlan({
       businessName: business.name,
       businessCategory: business.category,
@@ -333,10 +341,7 @@ router.post('/:id/regenerate-plan', aiRateLimiter, async (req: Request, res: Res
     campaign.isFallbackPlan = false;
     await campaign.save();
 
-    await Subscription.updateOne(
-      { businessId: req.user!.businessId },
-      { $inc: { aiGenerationsUsed: 1 } }
-    );
+    await recordAiQuotaUsage(req.user!.businessId!);
 
     res.json({ success: true, data: { campaign } });
   } catch (err) {
