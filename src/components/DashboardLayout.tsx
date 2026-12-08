@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -23,12 +23,12 @@ import {
   ChevronDown,
   Building2,
   FileCode,
-  ArrowRight,
   Check,
 } from 'lucide-react';
 import { apiClient } from '../api/client.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import { BrandMark } from './BrandMark.tsx';
+import { CommandSearchModal } from './dashboard/CommandSearchModal.tsx';
 
 interface NavItem {
   to: string;
@@ -55,19 +55,14 @@ const SECONDARY_NAV: NavItem[] = [
   { to: '/dashboard/settings', label: 'Settings', icon: Settings },
 ];
 
+const ALL_NAV: NavItem[] = [...PRIMARY_NAV, ...SECONDARY_NAV];
+const NOTIF_STALE_MS = 60_000;
+
 interface ActivityItem {
   _id: string;
   action: string;
   details: string;
   createdAt: string;
-}
-
-interface SearchHit {
-  id: string;
-  type: 'Page' | 'Product' | 'Campaign' | 'Customer';
-  title: string;
-  subtitle: string;
-  to: string;
 }
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -81,21 +76,20 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [hasUnreadNotif, setHasUnreadNotif] = useState(false);
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
-  const [searching, setSearching] = useState(false);
-
   const navigate = useNavigate();
   const location = useLocation();
 
   const switcherRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const lastNotifFetchRef = useRef<number>(0);
 
-  const allNav = [...PRIMARY_NAV, ...SECONDARY_NAV];
-  const currentNav = allNav.find((item) =>
-    item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)
+  const currentNav = useMemo(
+    () =>
+      ALL_NAV.find((item) =>
+        item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)
+      ),
+    [location.pathname]
   );
 
   // Close popovers on outside click
@@ -127,134 +121,56 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', handleKey);
   }, []);
 
-  // Focus search input when modal opens
-  useEffect(() => {
-    if (searchOpen) {
-      setTimeout(() => searchInputRef.current?.focus(), 40);
-    } else {
-      setSearchQuery('');
-    }
-  }, [searchOpen]);
-
-  // Fetch recent real workspace activity for notifications
-  useEffect(() => {
-    let active = true;
-    apiClient
-      .get('/analytics/summary')
-      .then((res) => {
-        if (!active) return;
-        const list: ActivityItem[] = res.data?.data?.recentActivities || [];
-        setActivities(list);
-        if (list.length > 0) {
-          const seenId = sessionStorage.getItem('mm_seen_activity_id');
-          setHasUnreadNotif(seenId !== list[0]._id);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [location.pathname]);
-
-  // Live workspace search across pages + real API entities
-  useEffect(() => {
-    if (!searchOpen) return;
-    const q = searchQuery.trim().toLowerCase();
-    const routeHits: SearchHit[] = allNav
-      .filter((n) => !q || n.label.toLowerCase().includes(q))
-      .map((n) => ({
-        id: `route-${n.to}`,
-        type: 'Page',
-        title: n.label,
-        subtitle: n.to,
-        to: n.to,
-      }));
-
-    if (q.length < 2) {
-      setSearchHits(routeHits.slice(0, 6));
-      setSearching(false);
-      return;
-    }
-
-    let cancelled = false;
-    setSearching(true);
-    const timer = setTimeout(async () => {
-      try {
-        const [prodRes, campRes, custRes] = await Promise.all([
-          apiClient.get('/products', { params: { search: q, limit: 4 } }),
-          apiClient.get('/campaigns'),
-          apiClient.get('/customers', { params: { search: q, limit: 4 } }),
-        ]);
-        if (cancelled) return;
-
-        const productHits: SearchHit[] = (prodRes.data?.data?.items || []).map(
-          (p: { _id: string; name: string; category: string; price: number }) => ({
-            id: `prod-${p._id}`,
-            type: 'Product',
-            title: p.name,
-            subtitle: `${p.category} · ${business?.currency || ''} ${p.price}`,
-            to: '/dashboard/products',
-          })
-        );
-
-        const campaignHits: SearchHit[] = (campRes.data?.data?.items || [])
-          .filter((c: { name: string; objective: string }) =>
-            `${c.name} ${c.objective}`.toLowerCase().includes(q)
-          )
-          .slice(0, 4)
-          .map((c: { _id: string; name: string; status: string }) => ({
-            id: `camp-${c._id}`,
-            type: 'Campaign',
-            title: c.name,
-            subtitle: `Campaign · ${c.status}`,
-            to: '/dashboard/campaigns',
-          }));
-
-        const customerHits: SearchHit[] = (custRes.data?.data?.items || []).map(
-          (cu: { _id: string; name: string; email?: string; segmentCode: string }) => ({
-            id: `cust-${cu._id}`,
-            type: 'Customer',
-            title: cu.name,
-            subtitle: cu.email || cu.segmentCode,
-            to: '/dashboard/customers',
-          })
-        );
-
-        setSearchHits([...productHits, ...campaignHits, ...customerHits, ...routeHits].slice(0, 10));
-      } catch {
-        if (!cancelled) setSearchHits(routeHits);
-      } finally {
-        if (!cancelled) setSearching(false);
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const res = await apiClient.get('/analytics/summary');
+      const list: ActivityItem[] = res.data?.data?.recentActivities || [];
+      lastNotifFetchRef.current = Date.now();
+      setActivities(list);
+      if (list.length > 0) {
+        const seenId = sessionStorage.getItem('mm_seen_activity_id');
+        setHasUnreadNotif(seenId !== list[0]._id);
       }
-    }, 180);
+    } catch {
+      // handled silently
+    }
+  }, []);
 
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [searchOpen, searchQuery, business?.currency]);
+  // Fetch recent real workspace activity once on workspace mount (instead of re-querying on every route change)
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications, business?._id]);
 
-  const handleOpenNotifs = () => {
+  const handleOpenNotifs = useCallback(() => {
     const next = !notifOpen;
     setNotifOpen(next);
     setUserMenuOpen(false);
-    if (next && activities.length > 0) {
-      sessionStorage.setItem('mm_seen_activity_id', activities[0]._id);
-      setHasUnreadNotif(false);
+    if (next) {
+      if (Date.now() - lastNotifFetchRef.current > NOTIF_STALE_MS) {
+        fetchNotifications();
+      }
+      if (activities.length > 0) {
+        sessionStorage.setItem('mm_seen_activity_id', activities[0]._id);
+        setHasUnreadNotif(false);
+      }
     }
-  };
+  }, [notifOpen, activities, fetchNotifications]);
 
-  const handleLogout = async () => {
+  const handleLogout = useCallback(async () => {
     await logout();
     navigate('/login');
-  };
+  }, [logout, navigate]);
 
-  const initials = (user?.name || 'U')
-    .split(' ')
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  const initials = useMemo(
+    () =>
+      (user?.name || 'U')
+        .split(' ')
+        .map((p) => p[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase(),
+    [user?.name]
+  );
 
   const renderNavItem = (item: NavItem) => {
     const Icon = item.icon;
@@ -699,80 +615,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Command / Search Modal */}
-      <AnimatePresence>
-        {searchOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            className="fixed inset-0 z-50 bg-[#171717]/40 backdrop-blur-[2px] flex items-start justify-center pt-[12vh] px-4"
-            onClick={() => setSearchOpen(false)}
-          >
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Workspace search"
-              initial={{ opacity: 0, y: -8, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.98 }}
-              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white border border-[#E4DFD6] rounded-2xl max-w-lg w-full shadow-[0_24px_56px_rgba(23,23,23,0.18)] overflow-hidden"
-            >
-              <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[#E4DFD6]">
-                <Search className="w-4 h-4 text-[#315BDB] shrink-0" />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Jump to a page, product, campaign, or customer..."
-                  className="flex-1 text-sm text-[#171717] placeholder:text-[#A7A29A] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setSearchOpen(false)}
-                  className="text-[11px] font-mono text-[#76726A] px-1.5 py-0.5 border border-[#E4DFD6] rounded"
-                >
-                  ESC
-                </button>
-              </div>
-              <div className="max-h-80 overflow-y-auto divide-y divide-[#ECE8DF]">
-                {searching ? (
-                  <div className="px-4 py-6 text-xs text-[#76726A] text-center">
-                    Searching workspace...
-                  </div>
-                ) : searchHits.length === 0 ? (
-                  <div className="px-4 py-6 text-xs text-[#76726A] text-center">
-                    No matching workspace items found.
-                  </div>
-                ) : (
-                  searchHits.map((hit) => (
-                    <button
-                      key={hit.id}
-                      type="button"
-                      onClick={() => {
-                        setSearchOpen(false);
-                        navigate(hit.to);
-                      }}
-                      className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-[#F5F2EB] transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#171717] truncate">{hit.title}</p>
-                        <p className="text-xs text-[#76726A] truncate">
-                          {hit.type} · {hit.subtitle}
-                        </p>
-                      </div>
-                      <ArrowRight className="w-3.5 h-3.5 text-[#315BDB] shrink-0" />
-                    </button>
-                  ))
-                )}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <CommandSearchModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        navItems={ALL_NAV}
+        currency={business?.currency}
+      />
     </div>
   );
 }

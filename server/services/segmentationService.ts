@@ -147,33 +147,42 @@ export function computeHighValueThreshold(spends: number[]): number {
 
 export async function recomputeSegmentsForBusiness(businessId: string) {
   const bId = new mongoose.Types.ObjectId(businessId);
-  const customers = await Customer.find({ businessId: bId });
+  const now = new Date();
+  const defs = Object.values(SEGMENT_DEFINITIONS);
+
+  const [customers, upsertedDocs] = await Promise.all([
+    Customer.find({ businessId: bId })
+      .select('_id purchaseCount totalSpending lastPurchaseDate purchaseHistory')
+      .lean(),
+    Promise.all(
+      defs.map((def) =>
+        CustomerSegment.findOneAndUpdate(
+          { businessId: bId, code: def.code },
+          {
+            $set: {
+              name: def.name,
+              description: def.description,
+              criteriaSummary: def.criteriaSummary,
+              suggestedCampaignAngle: def.suggestedCampaignAngle,
+              customerCount: 0,
+              totalRevenue: 0,
+              averageSpend: 0,
+              lastComputedAt: now,
+            },
+          },
+          { upsert: true, returnDocument: 'after' }
+        )
+      )
+    ),
+  ]);
 
   const highValueThreshold = computeHighValueThreshold(
     customers.map((c) => c.totalSpending || 0)
   );
 
-  // Upsert segment definitions
-  const segmentDocs = new Map<SegmentCode, mongoose.Types.ObjectId>();
-  for (const def of Object.values(SEGMENT_DEFINITIONS)) {
-    const doc = await CustomerSegment.findOneAndUpdate(
-      { businessId: bId, code: def.code },
-      {
-        $set: {
-          name: def.name,
-          description: def.description,
-          criteriaSummary: def.criteriaSummary,
-          suggestedCampaignAngle: def.suggestedCampaignAngle,
-          customerCount: 0,
-          totalRevenue: 0,
-          averageSpend: 0,
-          lastComputedAt: new Date(),
-        },
-      },
-      { upsert: true, returnDocument: 'after' }
-    );
-    segmentDocs.set(def.code, doc._id);
-  }
+  const segmentDocs = new Map<SegmentCode, mongoose.Types.ObjectId>(
+    defs.map((def, idx) => [def.code, upsertedDocs[idx]._id])
+  );
 
   const stats: Record<SegmentCode, { count: number; revenue: number }> = {
     high_value: { count: 0, revenue: 0 },
@@ -187,7 +196,7 @@ export async function recomputeSegmentsForBusiness(businessId: string) {
 
   const customerOps = [];
   for (const customer of customers) {
-    const result = classifyCustomerRuleBased(customer, highValueThreshold);
+    const result = classifyCustomerRuleBased(customer, highValueThreshold, now);
     const segId = segmentDocs.get(result.segmentCode) || null;
     customerOps.push({
       updateOne: {
@@ -210,7 +219,7 @@ export async function recomputeSegmentsForBusiness(businessId: string) {
     await Customer.bulkWrite(customerOps, { ordered: false });
   }
 
-  const now = new Date();
+  const completedAt = new Date();
   const segmentOps = (
     Object.entries(stats) as Array<[SegmentCode, { count: number; revenue: number }]>
   ).map(([code, bucket]) => ({
@@ -222,7 +231,7 @@ export async function recomputeSegmentsForBusiness(businessId: string) {
           totalRevenue: Number(bucket.revenue.toFixed(2)),
           averageSpend:
             bucket.count > 0 ? Number((bucket.revenue / bucket.count).toFixed(2)) : 0,
-          lastComputedAt: now,
+          lastComputedAt: completedAt,
         },
       },
     },

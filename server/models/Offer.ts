@@ -92,4 +92,6 @@ const offerSchema = new Schema<IOffer>(
   { timestamps: true }
 );
 
+offerSchema.index({ businessId: 1, createdAt: -1 });
+
 export const Offer = mongoose.models.Offer || mongoose.model<IOffer>('Offer', offerSchema);

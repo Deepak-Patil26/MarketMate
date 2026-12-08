@@ -278,6 +278,320 @@ const analysisResponseSchema = z.object({
 
 const MODEL_NAME = 'gemini-4-hydrogen';
 
+const CONTENT_GEMINI_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    variations: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          body: { type: Type.STRING },
+          hashtags: { type: Type.ARRAY, items: { type: Type.STRING } },
+          cta: { type: Type.STRING },
+        },
+        required: ['title', 'body', 'hashtags', 'cta'],
+      },
+    },
+  },
+  required: ['variations'],
+};
+
+const CAMPAIGN_PLAN_GEMINI_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    strategy: { type: Type.STRING },
+    audienceRecommendation: { type: Type.STRING },
+    suggestedPlatforms: { type: Type.ARRAY, items: { type: Type.STRING } },
+    contentIdeas: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          platform: { type: Type.STRING },
+          hook: { type: Type.STRING },
+          caption: { type: Type.STRING },
+          cta: { type: Type.STRING },
+        },
+        required: ['platform', 'hook', 'caption', 'cta'],
+      },
+    },
+    postingSchedule: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          dayOrWindow: { type: Type.STRING },
+          platform: { type: Type.STRING },
+          action: { type: Type.STRING },
+        },
+        required: ['dayOrWindow', 'platform', 'action'],
+      },
+    },
+    budgetAllocation: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          channel: { type: Type.STRING },
+          percentage: { type: Type.NUMBER },
+          amount: { type: Type.NUMBER },
+          rationale: { type: Type.STRING },
+        },
+        required: ['channel', 'percentage', 'amount', 'rationale'],
+      },
+    },
+    expectedKpis: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          metric: { type: Type.STRING },
+          target: { type: Type.STRING },
+          note: { type: Type.STRING },
+        },
+        required: ['metric', 'target', 'note'],
+      },
+    },
+    cta: { type: Type.STRING },
+    executionSteps: { type: Type.ARRAY, items: { type: Type.STRING } },
+  },
+  required: [
+    'strategy',
+    'audienceRecommendation',
+    'suggestedPlatforms',
+    'contentIdeas',
+    'postingSchedule',
+    'budgetAllocation',
+    'expectedKpis',
+    'cta',
+    'executionSteps',
+  ],
+};
+
+const OFFER_GEMINI_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    offers: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          offerType: {
+            type: Type.STRING,
+            enum: [
+              'percentage_discount',
+              'fixed_discount',
+              'bogo',
+              'bundle',
+              'limited_time',
+              'festival',
+              'loyalty_reward',
+              'first_purchase',
+              'repeat_purchase',
+            ],
+          },
+          description: { type: Type.STRING },
+          discountType: { type: Type.STRING, enum: ['percentage', 'fixed', 'bundle_perk'] },
+          discountValue: { type: Type.NUMBER },
+          suggestedDiscountLabel: { type: Type.STRING },
+          reason: { type: Type.STRING },
+          estimatedImpact: { type: Type.STRING },
+        },
+        required: [
+          'title',
+          'offerType',
+          'description',
+          'discountType',
+          'discountValue',
+          'suggestedDiscountLabel',
+          'reason',
+          'estimatedImpact',
+        ],
+      },
+    },
+  },
+  required: ['offers'],
+};
+
+const ANALYSIS_GEMINI_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    title: { type: Type.STRING },
+    summary: { type: Type.STRING },
+    strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+    weaknesses: { type: Type.ARRAY, items: { type: Type.STRING } },
+    underperformingPlatforms: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          platform: { type: Type.STRING },
+          observation: { type: Type.STRING },
+          recommendation: { type: Type.STRING },
+        },
+        required: ['platform', 'observation', 'recommendation'],
+      },
+    },
+    audienceInsights: { type: Type.ARRAY, items: { type: Type.STRING } },
+    contentSuggestions: { type: Type.ARRAY, items: { type: Type.STRING } },
+    budgetOptimization: { type: Type.ARRAY, items: { type: Type.STRING } },
+    nextSteps: { type: Type.ARRAY, items: { type: Type.STRING } },
+    alternativeContent: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          platform: { type: Type.STRING },
+          headline: { type: Type.STRING },
+          body: { type: Type.STRING },
+          cta: { type: Type.STRING },
+        },
+        required: ['platform', 'headline', 'body', 'cta'],
+      },
+    },
+    futureCampaigns: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          name: { type: Type.STRING },
+          objective: { type: Type.STRING },
+          campaignType: { type: Type.STRING },
+          platforms: { type: Type.ARRAY, items: { type: Type.STRING } },
+          rationale: { type: Type.STRING },
+        },
+        required: ['name', 'objective', 'campaignType', 'platforms', 'rationale'],
+      },
+    },
+  },
+  required: [
+    'title',
+    'summary',
+    'strengths',
+    'weaknesses',
+    'underperformingPlatforms',
+    'audienceInsights',
+    'contentSuggestions',
+    'budgetOptimization',
+    'nextSteps',
+    'alternativeContent',
+    'futureCampaigns',
+  ],
+};
+
+function buildContentPrompt(input: ContentGenerationInput): string {
+  return [
+    'Create 3 distinct, practical marketing content variations for a small business.',
+    `Business Name: ${input.businessName}`,
+    `Category: ${input.businessCategory}`,
+    `Business Description: ${input.businessDescription}`,
+    input.productName ? `Product/Service: ${input.productName}` : '',
+    input.productDescription ? `Product Description: ${input.productDescription}` : '',
+    `Target Audience: ${input.targetAudience}`,
+    `Marketing Objective: ${input.objective}`,
+    `Platform: ${input.platform}`,
+    `Content Type: ${input.contentType}`,
+    `Tone: ${input.tone}`,
+    `Output Language: ${input.language}`,
+    input.promotionalOffer ? `Promotional Offer: ${input.promotionalOffer}` : '',
+    input.additionalInstructions ? `Additional Instructions: ${input.additionalInstructions}` : '',
+    `Requirements: Write entirely in ${input.language}. Tailor formatting, length, hashtags, and call-to-action specifically for ${input.platform}. Make it authentic and immediately usable by a non-technical small business owner.`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function buildCampaignPlanPrompt(input: CampaignPlanInput): string {
+  return [
+    'Design a practical, actionable marketing campaign plan for a small business.',
+    `Business: ${input.businessName} (${input.businessCategory})`,
+    `Campaign Name: ${input.campaignName}`,
+    `Objective: ${input.objective}`,
+    `Campaign Type: ${input.campaignType}`,
+    input.productName
+      ? `Featured Product/Service: ${input.productName} (${input.currency} ${input.productPrice ?? ''}) - ${input.productDescription ?? ''}`
+      : '',
+    `Target Audience: ${input.targetAudience}`,
+    `Preferred Platforms: ${input.platforms.join(', ')}`,
+    `Total Campaign Budget: ${input.currency} ${input.budget}`,
+    `Campaign Window: ${input.startDate} to ${input.endDate}`,
+    `Tone: ${input.tone}`,
+    input.additionalInstructions ? `Additional Notes: ${input.additionalInstructions}` : '',
+    `Ensure budget allocation amounts sum accurately to ${input.budget} ${input.currency}. Clearly phrase expected KPIs as planning estimates, not guaranteed results.`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function buildOfferPrompt(input: OfferRecommendationInput): string {
+  const marginRule =
+    input.profitMarginPercent != null
+      ? `Product profit margin is ${input.profitMarginPercent}%. NEVER suggest a percentage discount greater than ${Math.min(input.maxDiscountPercent, Math.max(5, Math.floor(input.profitMarginPercent)))}% or a fixed discount exceeding ${(input.productPrice * (Math.min(input.maxDiscountPercent, input.profitMarginPercent) / 100)).toFixed(2)}.`
+      : `Business max discount limit is ${input.maxDiscountPercent}%. NEVER exceed ${input.maxDiscountPercent}% discount.`;
+
+  return [
+    'Recommend 3 promotional offers for a small business product.',
+    `Business: ${input.businessName} (${input.businessCategory})`,
+    `Product: ${input.productName}`,
+    `Current Price: ${input.currency} ${input.productPrice}`,
+    input.originalPrice ? `Original Price: ${input.currency} ${input.originalPrice}` : '',
+    `Target Customer Segment: ${input.targetSegment}`,
+    `Marketing Objective: ${input.objective}`,
+    `Campaign Budget: ${input.currency} ${input.budget}`,
+    marginRule,
+    `For discountType 'percentage', discountValue must be the numeric percentage (e.g. 15 for 15%). For 'fixed', discountValue must be the numeric currency amount. For 'bundle_perk', discountValue should be 0 or equivalent percentage value within safe margin.`,
+    'Clearly frame financial projections as estimates.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function buildAnalysisPrompt(input: CampaignAnalysisInput): string {
+  return [
+    `Analyze the following actual recorded marketing campaign performance for ${input.businessName} (${input.businessCategory}, currency: ${input.currency}).`,
+    `Campaign Summary:\n${input.campaignSummary}`,
+    `Recorded Metrics Summary:\n${input.metricsSummary}`,
+    `Platform Breakdown:\n${input.platformBreakdown}`,
+    'Rules: Reference ONLY the actual numbers provided above. Do not fabricate metrics or claim ROI if revenue data is absent. Provide concrete, practical improvements for a small business owner.',
+  ].join('\n\n');
+}
+
+function mapProviderError(lastError: unknown): AppError {
+  if (lastError instanceof AppError) {
+    return lastError;
+  }
+  const anyErr = lastError as { status?: number; message?: string };
+  if (anyErr?.message === 'AI_TIMEOUT') {
+    return new AppError(
+      'The AI service timed out while generating your response. Please try again.',
+      504,
+      'AI_TIMEOUT'
+    );
+  }
+  if (anyErr?.status === 429) {
+    return new AppError(
+      'Gemini API quota or rate limit was reached. Please wait briefly or check your API quota.',
+      429,
+      'AI_QUOTA_EXCEEDED'
+    );
+  }
+  if (anyErr?.status === 403 || anyErr?.status === 401) {
+    return new AppError(
+      'Gemini API authentication failed. Please verify GEMINI_API_KEY in Settings > Secrets.',
+      502,
+      'AI_AUTH_ERROR'
+    );
+  }
+  return new AppError(
+    `AI generation failed: ${anyErr?.message || 'Unexpected provider error'}`,
+    502,
+    'AI_PROVIDER_ERROR'
+  );
+}
+
 export class GeminiAIProvider implements AIProvider {
   private getClient(): GoogleGenAI {
     const apiKey = process.env.GEMINI_API_KEY || env.geminiApiKey;
@@ -319,436 +633,87 @@ export class GeminiAIProvider implements AIProvider {
         }
       }
     }
+    throw mapProviderError(lastError);
+  }
 
-    const anyErr = lastError as { status?: number; message?: string };
-    if (anyErr?.message === 'AI_TIMEOUT') {
-      throw new AppError(
-        'The AI service timed out while generating your response. Please try again.',
-        504,
-        'AI_TIMEOUT'
-      );
-    }
-    if (anyErr?.status === 429) {
-      throw new AppError(
-        'Gemini API quota or rate limit was reached. Please wait briefly or check your API quota.',
-        429,
-        'AI_QUOTA_EXCEEDED'
-      );
-    }
-    if (anyErr?.status === 403 || anyErr?.status === 401) {
-      throw new AppError(
-        'Gemini API authentication failed. Please verify GEMINI_API_KEY in Settings > Secrets.',
-        502,
-        'AI_AUTH_ERROR'
-      );
-    }
-    if (lastError instanceof AppError) {
-      throw lastError;
-    }
-    throw new AppError(
-      `AI generation failed: ${anyErr?.message || 'Unexpected provider error'}`,
-      502,
-      'AI_PROVIDER_ERROR'
-    );
+  private async generateStructuredJson<T>(params: {
+    prompt: string;
+    systemInstruction: string;
+    responseSchema: Record<string, unknown>;
+    validator: z.ZodType<T>;
+    invalidMessage: string;
+  }): Promise<T> {
+    return this.runWithRetry(async () => {
+      const ai = this.getClient();
+      const response = await ai.models.generateContent({
+        model: MODEL_NAME,
+        contents: params.prompt,
+        config: {
+          systemInstruction: params.systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: params.responseSchema,
+        },
+      });
+
+      const raw = (response.text ?? '').trim();
+      const parsed = params.validator.safeParse(JSON.parse(raw));
+      if (!parsed.success) {
+        throw new AppError(params.invalidMessage, 502, 'AI_INVALID_OUTPUT');
+      }
+      return parsed.data;
+    });
   }
 
   async generateMarketingContent(input: ContentGenerationInput): Promise<GeneratedContentOutput> {
-    return this.runWithRetry(async () => {
-      const ai = this.getClient();
-      const prompt = [
-        `Create 3 distinct, practical marketing content variations for a small business.`,
-        `Business Name: ${input.businessName}`,
-        `Category: ${input.businessCategory}`,
-        `Business Description: ${input.businessDescription}`,
-        input.productName ? `Product/Service: ${input.productName}` : '',
-        input.productDescription ? `Product Description: ${input.productDescription}` : '',
-        `Target Audience: ${input.targetAudience}`,
-        `Marketing Objective: ${input.objective}`,
-        `Platform: ${input.platform}`,
-        `Content Type: ${input.contentType}`,
-        `Tone: ${input.tone}`,
-        `Output Language: ${input.language}`,
-        input.promotionalOffer ? `Promotional Offer: ${input.promotionalOffer}` : '',
-        input.additionalInstructions ? `Additional Instructions: ${input.additionalInstructions}` : '',
-        `Requirements: Write entirely in ${input.language}. Tailor formatting, length, hashtags, and call-to-action specifically for ${input.platform}. Make it authentic and immediately usable by a non-technical small business owner.`,
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      const response = await ai.models.generateContent({
-        model: MODEL_NAME,
-        contents: prompt,
-        config: {
-          systemInstruction:
-            'You are a practical small-business digital marketing copywriter. Return clean JSON matching the requested schema. Do not invent fake statistics or unverifiable claims.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              variations: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    title: { type: Type.STRING },
-                    body: { type: Type.STRING },
-                    hashtags: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
-                    },
-                    cta: { type: Type.STRING },
-                  },
-                  required: ['title', 'body', 'hashtags', 'cta'],
-                },
-              },
-            },
-            required: ['variations'],
-          },
-        },
-      });
-
-      const raw = (response.text ?? '').trim();
-      const parsed = contentResponseSchema.safeParse(JSON.parse(raw));
-      if (!parsed.success) {
-        throw new AppError(
-          'AI returned an unexpected content format. Please regenerate.',
-          502,
-          'AI_INVALID_OUTPUT'
-        );
-      }
-
-      return {
-        variations: parsed.data.variations,
-        modelUsed: MODEL_NAME,
-      };
+    const data = await this.generateStructuredJson({
+      prompt: buildContentPrompt(input),
+      systemInstruction:
+        'You are a practical small-business digital marketing copywriter. Return clean JSON matching the requested schema. Do not invent fake statistics or unverifiable claims.',
+      responseSchema: CONTENT_GEMINI_SCHEMA,
+      validator: contentResponseSchema,
+      invalidMessage: 'AI returned an unexpected content format. Please regenerate.',
     });
+    return { variations: data.variations, modelUsed: MODEL_NAME };
   }
 
   async generateCampaignPlan(input: CampaignPlanInput): Promise<GeneratedCampaignPlanOutput> {
-    return this.runWithRetry(async () => {
-      const ai = this.getClient();
-      const prompt = [
-        `Design a practical, actionable marketing campaign plan for a small business.`,
-        `Business: ${input.businessName} (${input.businessCategory})`,
-        `Campaign Name: ${input.campaignName}`,
-        `Objective: ${input.objective}`,
-        `Campaign Type: ${input.campaignType}`,
-        input.productName
-          ? `Featured Product/Service: ${input.productName} (${input.currency} ${input.productPrice ?? ''}) - ${input.productDescription ?? ''}`
-          : '',
-        `Target Audience: ${input.targetAudience}`,
-        `Preferred Platforms: ${input.platforms.join(', ')}`,
-        `Total Campaign Budget: ${input.currency} ${input.budget}`,
-        `Campaign Window: ${input.startDate} to ${input.endDate}`,
-        `Tone: ${input.tone}`,
-        input.additionalInstructions ? `Additional Notes: ${input.additionalInstructions}` : '',
-        `Ensure budget allocation amounts sum accurately to ${input.budget} ${input.currency}. Clearly phrase expected KPIs as planning estimates, not guaranteed results.`,
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      const response = await ai.models.generateContent({
-        model: MODEL_NAME,
-        contents: prompt,
-        config: {
-          systemInstruction:
-            'You are a senior small-business marketing strategist. Return structured JSON for an actionable campaign plan that the owner can execute manually across platforms without an agency.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              strategy: { type: Type.STRING },
-              audienceRecommendation: { type: Type.STRING },
-              suggestedPlatforms: { type: Type.ARRAY, items: { type: Type.STRING } },
-              contentIdeas: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    platform: { type: Type.STRING },
-                    hook: { type: Type.STRING },
-                    caption: { type: Type.STRING },
-                    cta: { type: Type.STRING },
-                  },
-                  required: ['platform', 'hook', 'caption', 'cta'],
-                },
-              },
-              postingSchedule: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    dayOrWindow: { type: Type.STRING },
-                    platform: { type: Type.STRING },
-                    action: { type: Type.STRING },
-                  },
-                  required: ['dayOrWindow', 'platform', 'action'],
-                },
-              },
-              budgetAllocation: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    channel: { type: Type.STRING },
-                    percentage: { type: Type.NUMBER },
-                    amount: { type: Type.NUMBER },
-                    rationale: { type: Type.STRING },
-                  },
-                  required: ['channel', 'percentage', 'amount', 'rationale'],
-                },
-              },
-              expectedKpis: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    metric: { type: Type.STRING },
-                    target: { type: Type.STRING },
-                    note: { type: Type.STRING },
-                  },
-                  required: ['metric', 'target', 'note'],
-                },
-              },
-              cta: { type: Type.STRING },
-              executionSteps: { type: Type.ARRAY, items: { type: Type.STRING } },
-            },
-            required: [
-              'strategy',
-              'audienceRecommendation',
-              'suggestedPlatforms',
-              'contentIdeas',
-              'postingSchedule',
-              'budgetAllocation',
-              'expectedKpis',
-              'cta',
-              'executionSteps',
-            ],
-          },
-        },
-      });
-
-      const raw = (response.text ?? '').trim();
-      const parsed = campaignPlanResponseSchema.safeParse(JSON.parse(raw));
-      if (!parsed.success) {
-        throw new AppError(
-          'AI returned an incomplete campaign plan. Please try again.',
-          502,
-          'AI_INVALID_OUTPUT'
-        );
-      }
-
-      return {
-        ...parsed.data,
-        modelUsed: MODEL_NAME,
-      };
+    const data = await this.generateStructuredJson({
+      prompt: buildCampaignPlanPrompt(input),
+      systemInstruction:
+        'You are a senior small-business marketing strategist. Return structured JSON for an actionable campaign plan that the owner can execute manually across platforms without an agency.',
+      responseSchema: CAMPAIGN_PLAN_GEMINI_SCHEMA,
+      validator: campaignPlanResponseSchema,
+      invalidMessage: 'AI returned an incomplete campaign plan. Please try again.',
     });
+    return { ...data, modelUsed: MODEL_NAME };
   }
 
   async generateOfferRecommendations(
     input: OfferRecommendationInput
   ): Promise<GeneratedOfferOutput> {
-    return this.runWithRetry(async () => {
-      const ai = this.getClient();
-      const marginRule =
-        input.profitMarginPercent != null
-          ? `Product profit margin is ${input.profitMarginPercent}%. NEVER suggest a percentage discount greater than ${Math.min(input.maxDiscountPercent, Math.max(5, Math.floor(input.profitMarginPercent)))}% or a fixed discount exceeding ${(input.productPrice * (Math.min(input.maxDiscountPercent, input.profitMarginPercent) / 100)).toFixed(2)}.`
-          : `Business max discount limit is ${input.maxDiscountPercent}%. NEVER exceed ${input.maxDiscountPercent}% discount.`;
-
-      const prompt = [
-        `Recommend 3 promotional offers for a small business product.`,
-        `Business: ${input.businessName} (${input.businessCategory})`,
-        `Product: ${input.productName}`,
-        `Current Price: ${input.currency} ${input.productPrice}`,
-        input.originalPrice ? `Original Price: ${input.currency} ${input.originalPrice}` : '',
-        `Target Customer Segment: ${input.targetSegment}`,
-        `Marketing Objective: ${input.objective}`,
-        `Campaign Budget: ${input.currency} ${input.budget}`,
-        marginRule,
-        `For discountType 'percentage', discountValue must be the numeric percentage (e.g. 15 for 15%). For 'fixed', discountValue must be the numeric currency amount. For 'bundle_perk', discountValue should be 0 or equivalent percentage value within safe margin.`,
-        `Clearly frame financial projections as estimates.`,
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      const response = await ai.models.generateContent({
-        model: MODEL_NAME,
-        contents: prompt,
-        config: {
-          systemInstruction:
-            'You are a small-business pricing and promotional offer advisor. Respect margin limits strictly and never recommend loss-making discounts.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              offers: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    title: { type: Type.STRING },
-                    offerType: {
-                      type: Type.STRING,
-                      enum: [
-                        'percentage_discount',
-                        'fixed_discount',
-                        'bogo',
-                        'bundle',
-                        'limited_time',
-                        'festival',
-                        'loyalty_reward',
-                        'first_purchase',
-                        'repeat_purchase',
-                      ],
-                    },
-                    description: { type: Type.STRING },
-                    discountType: {
-                      type: Type.STRING,
-                      enum: ['percentage', 'fixed', 'bundle_perk'],
-                    },
-                    discountValue: { type: Type.NUMBER },
-                    suggestedDiscountLabel: { type: Type.STRING },
-                    reason: { type: Type.STRING },
-                    estimatedImpact: { type: Type.STRING },
-                  },
-                  required: [
-                    'title',
-                    'offerType',
-                    'description',
-                    'discountType',
-                    'discountValue',
-                    'suggestedDiscountLabel',
-                    'reason',
-                    'estimatedImpact',
-                  ],
-                },
-              },
-            },
-            required: ['offers'],
-          },
-        },
-      });
-
-      const raw = (response.text ?? '').trim();
-      const parsed = offerResponseSchema.safeParse(JSON.parse(raw));
-      if (!parsed.success) {
-        throw new AppError(
-          'AI returned invalid offer structures. Please try again.',
-          502,
-          'AI_INVALID_OUTPUT'
-        );
-      }
-
-      return {
-        offers: parsed.data.offers,
-        modelUsed: MODEL_NAME,
-      };
+    const data = await this.generateStructuredJson({
+      prompt: buildOfferPrompt(input),
+      systemInstruction:
+        'You are a small-business pricing and promotional offer advisor. Respect margin limits strictly and never recommend loss-making discounts.',
+      responseSchema: OFFER_GEMINI_SCHEMA,
+      validator: offerResponseSchema,
+      invalidMessage: 'AI returned invalid offer structures. Please try again.',
     });
+    return { offers: data.offers, modelUsed: MODEL_NAME };
   }
 
   async analyzeCampaignPerformance(
     input: CampaignAnalysisInput
   ): Promise<GeneratedAnalysisOutput> {
-    return this.runWithRetry(async () => {
-      const ai = this.getClient();
-      const prompt = [
-        `Analyze the following actual recorded marketing campaign performance for ${input.businessName} (${input.businessCategory}, currency: ${input.currency}).`,
-        `Campaign Summary:\n${input.campaignSummary}`,
-        `Recorded Metrics Summary:\n${input.metricsSummary}`,
-        `Platform Breakdown:\n${input.platformBreakdown}`,
-        `Rules: Reference ONLY the actual numbers provided above. Do not fabricate metrics or claim ROI if revenue data is absent. Provide concrete, practical improvements for a small business owner.`,
-      ].join('\n\n');
-
-      const response = await ai.models.generateContent({
-        model: MODEL_NAME,
-        contents: prompt,
-        config: {
-          systemInstruction:
-            'You are a data-driven marketing analyst for small businesses. Ground every insight in the exact recorded metrics provided.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              summary: { type: Type.STRING },
-              strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
-              weaknesses: { type: Type.ARRAY, items: { type: Type.STRING } },
-              underperformingPlatforms: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    platform: { type: Type.STRING },
-                    observation: { type: Type.STRING },
-                    recommendation: { type: Type.STRING },
-                  },
-                  required: ['platform', 'observation', 'recommendation'],
-                },
-              },
-              audienceInsights: { type: Type.ARRAY, items: { type: Type.STRING } },
-              contentSuggestions: { type: Type.ARRAY, items: { type: Type.STRING } },
-              budgetOptimization: { type: Type.ARRAY, items: { type: Type.STRING } },
-              nextSteps: { type: Type.ARRAY, items: { type: Type.STRING } },
-              alternativeContent: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    platform: { type: Type.STRING },
-                    headline: { type: Type.STRING },
-                    body: { type: Type.STRING },
-                    cta: { type: Type.STRING },
-                  },
-                  required: ['platform', 'headline', 'body', 'cta'],
-                },
-              },
-              futureCampaigns: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    name: { type: Type.STRING },
-                    objective: { type: Type.STRING },
-                    campaignType: { type: Type.STRING },
-                    platforms: { type: Type.ARRAY, items: { type: Type.STRING } },
-                    rationale: { type: Type.STRING },
-                  },
-                  required: ['name', 'objective', 'campaignType', 'platforms', 'rationale'],
-                },
-              },
-            },
-            required: [
-              'title',
-              'summary',
-              'strengths',
-              'weaknesses',
-              'underperformingPlatforms',
-              'audienceInsights',
-              'contentSuggestions',
-              'budgetOptimization',
-              'nextSteps',
-              'alternativeContent',
-              'futureCampaigns',
-            ],
-          },
-        },
-      });
-
-      const raw = (response.text ?? '').trim();
-      const parsed = analysisResponseSchema.safeParse(JSON.parse(raw));
-      if (!parsed.success) {
-        throw new AppError(
-          'AI returned an incomplete analysis report. Please retry.',
-          502,
-          'AI_INVALID_OUTPUT'
-        );
-      }
-
-      return {
-        ...parsed.data,
-        modelUsed: MODEL_NAME,
-      };
+    const data = await this.generateStructuredJson({
+      prompt: buildAnalysisPrompt(input),
+      systemInstruction:
+        'You are a data-driven marketing analyst for small businesses. Ground every insight in the exact recorded metrics provided.',
+      responseSchema: ANALYSIS_GEMINI_SCHEMA,
+      validator: analysisResponseSchema,
+      invalidMessage: 'AI returned an incomplete analysis report. Please retry.',
     });
+    return { ...data, modelUsed: MODEL_NAME };
   }
 }
 

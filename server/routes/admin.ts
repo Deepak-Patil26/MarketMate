@@ -80,9 +80,14 @@ router.get('/businesses', async (_req: Request, res: Response, next: NextFunctio
     const businesses = await Business.find()
       .populate('ownerId', 'name email isActive lastLoginAt createdAt')
       .sort({ createdAt: -1 })
+      .limit(200)
       .lean();
 
-    const subs = await Subscription.find().lean();
+    const businessIds = businesses.map((b) => b._id);
+    const subs =
+      businessIds.length > 0
+        ? await Subscription.find({ businessId: { $in: businessIds } }).lean()
+        : [];
     const subMap = new Map(subs.map((s) => [String(s.businessId), s]));
 
     const items = businesses.map((b) => ({
@@ -99,8 +104,10 @@ router.get('/businesses', async (_req: Request, res: Response, next: NextFunctio
 router.get('/users', async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const users = await User.find()
+      .select('name email role isActive onboardingCompleted businessId lastLoginAt createdAt')
       .populate('businessId', 'name category')
       .sort({ createdAt: -1 })
+      .limit(200)
       .lean();
 
     res.json({

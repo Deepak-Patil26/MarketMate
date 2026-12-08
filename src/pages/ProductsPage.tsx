@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDebouncedValue } from '../hooks/useDebouncedValue.ts';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -71,6 +72,7 @@ export default function ProductsPage() {
   const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [viewMode, setViewMode] = useState<'table' | 'gallery'>('table');
   const [modalOpen, setModalOpen] = useState(false);
@@ -96,7 +98,7 @@ export default function ProductsPage() {
     setLoading(true);
     try {
       const res = await apiClient.get('/products', {
-        params: { search, category: categoryFilter },
+        params: { search: debouncedSearch, category: categoryFilter },
       });
       setItems(res.data.data.items || []);
       setCategories(res.data.data.categories || []);
@@ -105,7 +107,7 @@ export default function ProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, categoryFilter, showToast]);
+  }, [debouncedSearch, categoryFilter, showToast]);
 
   useEffect(() => {
     fetchProducts();

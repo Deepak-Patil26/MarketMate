@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
@@ -94,46 +94,62 @@ export default function OverviewPage() {
     };
   }, []);
 
-  const activeCampaigns = (data?.campaigns || []).filter((c) => c.status === 'active');
-  const upcomingCampaigns = (data?.campaigns || []).filter(
-    (c) => c.status === 'draft' || new Date(c.startDate) > new Date()
+  const prioritizedCampaigns = useMemo(() => {
+    const campaigns = data?.campaigns || [];
+    const now = Date.now();
+    const active: typeof campaigns = [];
+    const upcoming: typeof campaigns = [];
+    for (const c of campaigns) {
+      if (c.status === 'active') {
+        active.push(c);
+      } else if (c.status === 'draft' || new Date(c.startDate).getTime() > now) {
+        upcoming.push(c);
+      }
+    }
+    return [...active, ...upcoming].slice(0, 6);
+  }, [data?.campaigns]);
+
+  const checklist = useMemo(
+    () => [
+      {
+        label: 'Add products or services to your catalog',
+        done: (data?.totalProducts ?? 0) > 0,
+        to: '/dashboard/products',
+        meta: data ? `${data.totalProducts} listed` : '',
+      },
+      {
+        label: 'Import or record customer contacts',
+        done: (data?.totalCustomers ?? 0) > 0,
+        to: '/dashboard/customers',
+        meta: data ? `${data.totalCustomers} contacts` : '',
+      },
+      {
+        label: 'Plan your first marketing campaign',
+        done: (data?.analytics.campaigns.total ?? 0) > 0,
+        to: '/dashboard/campaigns',
+        meta: data ? `${data.analytics.campaigns.total} total` : '',
+      },
+      {
+        label: 'Record campaign performance metrics',
+        done: Boolean(data?.analytics.hasMetricData),
+        to: '/dashboard/analytics',
+        meta: data?.analytics.hasMetricData ? 'Live data tracked' : 'Not logged yet',
+      },
+      {
+        label: 'Run AI Insights diagnostic report',
+        done: Boolean(data?.latestRecommendation),
+        to: '/dashboard/insights',
+        meta: data?.latestRecommendation ? 'Report ready' : 'Pending',
+      },
+    ],
+    [data]
   );
-  const prioritizedCampaigns = [...activeCampaigns, ...upcomingCampaigns].slice(0, 6);
 
-  const checklist = [
-    {
-      label: 'Add products or services to your catalog',
-      done: (data?.totalProducts ?? 0) > 0,
-      to: '/dashboard/products',
-      meta: data ? `${data.totalProducts} listed` : '',
-    },
-    {
-      label: 'Import or record customer contacts',
-      done: (data?.totalCustomers ?? 0) > 0,
-      to: '/dashboard/customers',
-      meta: data ? `${data.totalCustomers} contacts` : '',
-    },
-    {
-      label: 'Plan your first marketing campaign',
-      done: (data?.analytics.campaigns.total ?? 0) > 0,
-      to: '/dashboard/campaigns',
-      meta: data ? `${data.analytics.campaigns.total} total` : '',
-    },
-    {
-      label: 'Record campaign performance metrics',
-      done: Boolean(data?.analytics.hasMetricData),
-      to: '/dashboard/analytics',
-      meta: data?.analytics.hasMetricData ? 'Live data tracked' : 'Not logged yet',
-    },
-    {
-      label: 'Run AI Insights diagnostic report',
-      done: Boolean(data?.latestRecommendation),
-      to: '/dashboard/insights',
-      meta: data?.latestRecommendation ? 'Report ready' : 'Pending',
-    },
-  ];
-
-  const completedSteps = checklist.filter((item) => item.done).length;
+  const completedSteps = useMemo(
+    () => checklist.reduce((count, item) => count + (item.done ? 1 : 0), 0),
+    [checklist]
+  );
+  const greeting = useMemo(() => getTimeGreeting(), []);
 
   return (
     <div className="space-y-8">
@@ -144,7 +160,7 @@ export default function OverviewPage() {
             {business?.category} · {business?.location}
           </p>
           <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-[#171717]">
-            {getTimeGreeting()}, {user?.name?.split(' ')[0]}
+            {greeting}, {user?.name?.split(' ')[0]}
           </h1>
           <p className="text-sm text-[#52504C] max-w-2xl">
             {business?.description ||

@@ -41,7 +41,7 @@ async function bootstrap() {
   }
 
   const server = app.listen(env.port, '0.0.0.0', () => {
-    console.log(`MarketMate AI running on http://0.0.0.0:${env.port} (${env.nodeEnv})`);
+    process.stdout.write(`MarketMate AI running on http://0.0.0.0:${env.port} (${env.nodeEnv})\n`);
   });
 
   // Prevent Node from closing pooled keep-alive sockets before Cloud Run / GFE HTTP/3 proxy does
@@ -50,7 +50,7 @@ async function bootstrap() {
   server.requestTimeout = 120000;
 
   const shutdown = async (signal: string) => {
-    console.log(`Received ${signal}, shutting down gracefully...`);
+    process.stdout.write(`Received ${signal}, shutting down gracefully...\n`);
     server.close(async () => {
       await disconnectDatabase();
       process.exit(0);

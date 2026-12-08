@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDebouncedValue } from '../hooks/useDebouncedValue.ts';
 import { Copy, Trash2, Bookmark, Search, Check } from 'lucide-react';
 import { motion } from 'motion/react';
 import { EASE_OUT_EXPO } from '../components/MotionPrimitives.tsx';
@@ -25,6 +26,7 @@ export default function ContentLibraryPage() {
   const [savedOnly, setSavedOnly] = useState(true);
   const [platform, setPlatform] = useState('');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [copiedId, setCopiedId] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<LibraryItem | null>(null);
 
@@ -35,7 +37,7 @@ export default function ContentLibraryPage() {
         params: {
           saved: savedOnly ? 'true' : undefined,
           platform: platform || undefined,
-          search: search || undefined,
+          search: debouncedSearch || undefined,
         },
       });
       setItems(res.data.data.items || []);
@@ -44,7 +46,7 @@ export default function ContentLibraryPage() {
     } finally {
       setLoading(false);
     }
-  }, [savedOnly, platform, search, showToast]);
+  }, [savedOnly, platform, debouncedSearch, showToast]);
 
   useEffect(() => {
     loadLibrary();

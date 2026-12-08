@@ -44,6 +44,16 @@ const createManualOfferSchema = z.object({
   estimatedImpact: z.string().trim().optional().default('Manual offer — impact not yet tracked.'),
 });
 
+async function resolveBusinessAndProduct(businessId: string, productId: string) {
+  const [business, product] = await Promise.all([
+    Business.findById(businessId).lean(),
+    Product.findOne({ _id: productId, businessId, isDeleted: false }).lean(),
+  ]);
+  if (!business) throw new AppError('Business not found.', 404, 'NOT_FOUND');
+  if (!product) throw new AppError('Selected product not found.', 404, 'PRODUCT_NOT_FOUND');
+  return { business, product };
+}
+
 router.use(authenticate, requireBusiness);
 
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
@@ -51,6 +61,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
     const items = await Offer.find({ businessId: req.user!.businessId })
       .populate('productId', 'name price originalPrice profitMargin category')
       .sort({ createdAt: -1 })
+      .limit(200)
       .lean();
     res.json({ success: true, data: { items } });
   } catch (err) {
@@ -64,17 +75,10 @@ router.post(
   validateBody(generateOffersSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const [business, product] = await Promise.all([
-        Business.findById(req.user!.businessId).lean(),
-        Product.findOne({
-          _id: req.body.productId,
-          businessId: req.user!.businessId,
-          isDeleted: false,
-        }).lean(),
-      ]);
-
-      if (!business) throw new AppError('Business not found.', 404, 'NOT_FOUND');
-      if (!product) throw new AppError('Selected product not found.', 404, 'PRODUCT_NOT_FOUND');
+      const { business, product } = await resolveBusinessAndProduct(
+        req.user!.businessId!,
+        req.body.productId
+      );
 
       await assertWithinAiQuota(req.user!.businessId!);
 
@@ -168,17 +172,10 @@ router.post(
   validateBody(createManualOfferSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const [business, product] = await Promise.all([
-        Business.findById(req.user!.businessId).lean(),
-        Product.findOne({
-          _id: req.body.productId,
-          businessId: req.user!.businessId,
-          isDeleted: false,
-        }).lean(),
-      ]);
-
-      if (!business) throw new AppError('Business not found.', 404, 'NOT_FOUND');
-      if (!product) throw new AppError('Selected product not found.', 404, 'PRODUCT_NOT_FOUND');
+      const { business, product } = await resolveBusinessAndProduct(
+        req.user!.businessId!,
+        req.body.productId
+      );
 
       const calc = validateOfferCalculation({
         basePrice: product.price,

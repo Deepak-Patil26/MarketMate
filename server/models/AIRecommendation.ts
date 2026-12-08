@@ -102,6 +102,8 @@ const aiRecommendationSchema = new Schema<IAIRecommendation>(
   { timestamps: true }
 );
 
+aiRecommendationSchema.index({ businessId: 1, createdAt: -1 });
+
 export const AIRecommendation =
   mongoose.models.AIRecommendation ||
   mongoose.model<IAIRecommendation>('AIRecommendation', aiRecommendationSchema);

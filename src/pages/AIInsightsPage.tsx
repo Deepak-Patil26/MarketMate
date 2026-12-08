@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Lightbulb, Trash2, ArrowRight, AlertCircle, Plus } from 'lucide-react';
@@ -52,7 +52,7 @@ export default function AIInsightsPage() {
   const [analyzing, setAnalyzing] = useState(false);
   const [applying, setApplying] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const [campRes, insRes] = await Promise.all([
@@ -62,17 +62,17 @@ export default function AIInsightsPage() {
       setCampaigns(campRes.data.data.items || []);
       const list = insRes.data.data.items || [];
       setItems(list);
-      if (list.length > 0) setSelected(list[0]);
+      if (list.length > 0) setSelected((prev) => prev || list[0]);
     } catch (err) {
       showToast(getApiErrorMessage(err), 'error');
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const runAnalysis = async () => {
     setAnalyzing(true);
@@ -120,6 +120,11 @@ export default function AIInsightsPage() {
       showToast(getApiErrorMessage(err), 'error');
     }
   };
+
+  const combinedActionSteps = useMemo(
+    () => (selected ? [...selected.contentSuggestions, ...selected.nextSteps] : []),
+    [selected]
+  );
 
   return (
     <div className="space-y-6">
@@ -341,7 +346,7 @@ export default function AIInsightsPage() {
                       Copy Adjustments & Action Steps
                     </h3>
                     <ol className="space-y-1.5 text-sm text-[#52504C]">
-                      {[...selected.contentSuggestions, ...selected.nextSteps].map((item, i) => (
+                      {combinedActionSteps.map((item, i) => (
                         <li key={i} className="flex items-start gap-2.5">
                           <span className="font-mono text-xs text-[#315BDB] mt-0.5 shrink-0">
                             {String(i + 1).padStart(2, '0')}

@@ -54,6 +54,54 @@ const statusUpdateSchema = z.object({
   status: z.enum(['draft', 'active', 'paused', 'completed']),
 });
 
+function createEmptyAiPlan(platforms: string[]) {
+  return {
+    strategy: '',
+    audienceRecommendation: '',
+    suggestedPlatforms: platforms,
+    contentIdeas: [] as Array<{ platform: string; hook: string; caption: string; cta: string }>,
+    postingSchedule: [] as Array<{ dayOrWindow: string; platform: string; action: string }>,
+    budgetAllocation: [] as Array<{
+      channel: string;
+      percentage: number;
+      amount: number;
+      rationale: string;
+    }>,
+    expectedKpis: [] as Array<{ metric: string; target: string; note: string }>,
+    cta: '',
+    executionSteps: [] as string[],
+  };
+}
+
+function formatAiPlan(generated: {
+  strategy: string;
+  audienceRecommendation: string;
+  suggestedPlatforms: string[];
+  contentIdeas: Array<{ platform: string; hook: string; caption: string; cta: string }>;
+  postingSchedule: Array<{ dayOrWindow: string; platform: string; action: string }>;
+  budgetAllocation: Array<{
+    channel: string;
+    percentage: number;
+    amount: number;
+    rationale: string;
+  }>;
+  expectedKpis: Array<{ metric: string; target: string; note: string }>;
+  cta: string;
+  executionSteps: string[];
+}) {
+  return {
+    strategy: generated.strategy,
+    audienceRecommendation: generated.audienceRecommendation,
+    suggestedPlatforms: generated.suggestedPlatforms,
+    contentIdeas: generated.contentIdeas,
+    postingSchedule: generated.postingSchedule,
+    budgetAllocation: generated.budgetAllocation,
+    expectedKpis: generated.expectedKpis,
+    cta: generated.cta,
+    executionSteps: generated.executionSteps,
+  };
+}
+
 router.use(authenticate, requireBusiness);
 
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
@@ -65,6 +113,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
     const campaigns = await Campaign.find(filter)
       .populate('productId', 'name price category')
       .sort({ createdAt: -1 })
+      .limit(200)
       .lean();
 
     const campaignIds = campaigns.map((c) => c._id);
@@ -160,22 +209,7 @@ router.post(
         if (!product) throw new AppError('Selected product was not found.', 404, 'PRODUCT_NOT_FOUND');
       }
 
-      let aiPlan = {
-        strategy: '',
-        audienceRecommendation: '',
-        suggestedPlatforms: req.body.platforms,
-        contentIdeas: [] as Array<{ platform: string; hook: string; caption: string; cta: string }>,
-        postingSchedule: [] as Array<{ dayOrWindow: string; platform: string; action: string }>,
-        budgetAllocation: [] as Array<{
-          channel: string;
-          percentage: number;
-          amount: number;
-          rationale: string;
-        }>,
-        expectedKpis: [] as Array<{ metric: string; target: string; note: string }>,
-        cta: '',
-        executionSteps: [] as string[],
-      };
+      let aiPlan = createEmptyAiPlan(req.body.platforms);
 
       if (req.body.generateWithAi) {
         await assertWithinAiQuota(req.user!.businessId!);
@@ -198,18 +232,7 @@ router.post(
           additionalInstructions: req.body.additionalInstructions,
         });
 
-        aiPlan = {
-          strategy: generated.strategy,
-          audienceRecommendation: generated.audienceRecommendation,
-          suggestedPlatforms: generated.suggestedPlatforms,
-          contentIdeas: generated.contentIdeas,
-          postingSchedule: generated.postingSchedule,
-          budgetAllocation: generated.budgetAllocation,
-          expectedKpis: generated.expectedKpis,
-          cta: generated.cta,
-          executionSteps: generated.executionSteps,
-        };
-
+        aiPlan = formatAiPlan(generated);
         await recordAiQuotaUsage(req.user!.businessId!);
       }
 
@@ -327,17 +350,7 @@ router.post('/:id/regenerate-plan', aiRateLimiter, async (req: Request, res: Res
       additionalInstructions: campaign.additionalInstructions,
     });
 
-    campaign.aiPlan = {
-      strategy: generated.strategy,
-      audienceRecommendation: generated.audienceRecommendation,
-      suggestedPlatforms: generated.suggestedPlatforms,
-      contentIdeas: generated.contentIdeas,
-      postingSchedule: generated.postingSchedule,
-      budgetAllocation: generated.budgetAllocation,
-      expectedKpis: generated.expectedKpis,
-      cta: generated.cta,
-      executionSteps: generated.executionSteps,
-    };
+    campaign.aiPlan = formatAiPlan(generated);
     campaign.isFallbackPlan = false;
     await campaign.save();
 

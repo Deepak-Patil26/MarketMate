@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -109,7 +109,7 @@ export default function ContentStudioPage() {
     },
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [prodRes, histRes] = await Promise.all([
         apiClient.get('/products?limit=50'),
@@ -118,17 +118,17 @@ export default function ContentStudioPage() {
       setProducts(prodRes.data.data.items || []);
       const items = histRes.data.data.items || [];
       setHistory(items);
-      if (items.length > 0 && !activeContent) {
-        setActiveContent(items[0]);
+      if (items.length > 0) {
+        setActiveContent((prev) => prev || items[0]);
       }
     } catch {
       // handled quietly
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   useEffect(() => {
     setSelectedVariation(0);
@@ -221,9 +221,13 @@ export default function ContentStudioPage() {
   };
 
   const currentVar = activeContent?.variations?.[selectedVariation];
-  const fullText = currentVar
-    ? `${currentVar.body}\n\n${currentVar.cta}\n\n${currentVar.hashtags.join(' ')}`.trim()
-    : '';
+  const fullText = useMemo(
+    () =>
+      currentVar
+        ? `${currentVar.body}\n\n${currentVar.cta}\n\n${currentVar.hashtags.join(' ')}`.trim()
+        : '',
+    [currentVar]
+  );
   const activeKey = activeContent ? `${activeContent._id}-${selectedVariation}` : '';
 
   return (

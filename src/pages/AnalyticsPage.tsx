@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Plus, Upload, BarChart3, X } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Plus, Upload, BarChart3 } from 'lucide-react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -16,7 +15,8 @@ import {
   Legend,
 } from 'recharts';
 import { apiClient, getApiErrorMessage } from '../api/client.ts';
-import { AnimatedCount, EASE_OUT_EXPO, RevealBlock } from '../components/MotionPrimitives.tsx';
+import { AnimatedCount, RevealBlock } from '../components/MotionPrimitives.tsx';
+import { CsvMetricsModal, LogMetricModal } from '../components/analytics/AnalyticsModals.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useToast } from '../context/ToastContext.tsx';
 
@@ -130,7 +130,7 @@ export default function AnalyticsPage() {
       const camps = campRes.data.data.items || [];
       setCampaigns(camps);
       setProducts(prodRes.data.data.items || []);
-      if (camps.length > 0 && !mCampaignId) setMCampaignId(camps[0]._id);
+      if (camps.length > 0) setMCampaignId((prev) => prev || camps[0]._id);
     } catch (err) {
       showToast(getApiErrorMessage(err), 'error');
     } finally {
@@ -570,254 +570,44 @@ export default function AnalyticsPage() {
         </div>
       )}
 
-      {/* Log Metric Modal */}
-      <AnimatePresence>
-        {logOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            className="fixed inset-0 z-50 bg-[#171717]/40 backdrop-blur-[2px] flex items-center justify-center p-4"
-          >
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="log-metrics-modal-title"
-              initial={{ opacity: 0, y: 12, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.97 }}
-              transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
-              className="bg-white border border-[#E4DFD6] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl"
-            >
-              <div className="flex items-center justify-between pb-3 border-b border-[#E4DFD6]">
-                <h2 id="log-metrics-modal-title" className="text-lg font-bold text-[#171717]">
-                  Log Campaign Metrics
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setLogOpen(false)}
-                  className="text-[#76726A] hover:text-[#171717]"
-                  aria-label="Close modal"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <form onSubmit={handleLogMetric} className="space-y-3">
-                <div className="space-y-1">
-                  <label className="block text-xs font-medium text-[#171717]">Campaign</label>
-                  <select
-                    value={mCampaignId}
-                    onChange={(e) => setMCampaignId(e.target.value)}
-                    className="mm-input"
-                  >
-                    {campaigns.map((c) => (
-                      <option key={c._id} value={c._id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="block text-xs font-medium text-[#171717]">Platform</label>
-                    <select
-                      value={mPlatform}
-                      onChange={(e) => setMPlatform(e.target.value)}
-                      className="mm-input"
-                    >
-                      <option value="Instagram">Instagram</option>
-                      <option value="Facebook">Facebook</option>
-                      <option value="WhatsApp">WhatsApp</option>
-                      <option value="LinkedIn">LinkedIn</option>
-                      <option value="X">X</option>
-                      <option value="Google Business Profile">Google Business Profile</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="block text-xs font-medium text-[#171717]">Date</label>
-                    <input
-                      type="date"
-                      value={mDate}
-                      onChange={(e) => setMDate(e.target.value)}
-                      className="mm-input"
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="block text-xs font-medium text-[#171717]">Impressions</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={mImpressions}
-                      onChange={(e) => setMImpressions(e.target.value)}
-                      className="mm-input tabular-nums"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="block text-xs font-medium text-[#171717]">Clicks</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={mClicks}
-                      onChange={(e) => setMClicks(e.target.value)}
-                      className="mm-input tabular-nums"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="block text-xs font-medium text-[#171717]">Conversions</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={mConversions}
-                      onChange={(e) => setMConversions(e.target.value)}
-                      className="mm-input tabular-nums"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="block text-xs font-medium text-[#171717]">Engagement</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={mEngagement}
-                      onChange={(e) => setMEngagement(e.target.value)}
-                      className="mm-input tabular-nums"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="block text-xs font-medium text-[#171717]">
-                      Spend ({business?.currency})
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={mSpend}
-                      onChange={(e) => setMSpend(e.target.value)}
-                      className="mm-input tabular-nums"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="block text-xs font-medium text-[#171717]">
-                      Revenue (optional)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={mRevenue}
-                      onChange={(e) => setMRevenue(e.target.value)}
-                      placeholder="Leave blank if unknown"
-                      className="mm-input tabular-nums"
-                    />
-                  </div>
-                </div>
-                <div className="flex justify-end gap-2 pt-3 border-t border-[#E4DFD6]">
-                  <button
-                    type="button"
-                    onClick={() => setLogOpen(false)}
-                    className="px-4 py-2 text-xs font-medium text-[#52504C] border border-[#D6D0C4] rounded-lg hover:bg-[#ECE8DF]"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={savingMetric}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-[#315BDB] hover:bg-[#2649B8] rounded-lg"
-                  >
-                    {savingMetric ? 'Saving...' : 'Save Metric'}
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <LogMetricModal
+        open={logOpen}
+        onClose={() => setLogOpen(false)}
+        onSubmit={handleLogMetric}
+        campaigns={campaigns}
+        currency={business?.currency}
+        savingMetric={savingMetric}
+        mCampaignId={mCampaignId}
+        setMCampaignId={setMCampaignId}
+        mPlatform={mPlatform}
+        setMPlatform={setMPlatform}
+        mDate={mDate}
+        setMDate={setMDate}
+        mImpressions={mImpressions}
+        setMImpressions={setMImpressions}
+        mClicks={mClicks}
+        setMClicks={setMClicks}
+        mConversions={mConversions}
+        setMConversions={setMConversions}
+        mEngagement={mEngagement}
+        setMEngagement={setMEngagement}
+        mSpend={mSpend}
+        setMSpend={setMSpend}
+        mRevenue={mRevenue}
+        setMRevenue={setMRevenue}
+      />
 
-      {/* CSV Metrics Import Modal */}
-      <AnimatePresence>
-        {csvOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            className="fixed inset-0 z-50 bg-[#171717]/40 backdrop-blur-[2px] flex items-center justify-center p-4"
-          >
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="csv-metrics-modal-title"
-              initial={{ opacity: 0, y: 12, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.97 }}
-              transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
-              className="bg-white border border-[#E4DFD6] rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl"
-            >
-              <div className="flex items-center justify-between pb-3 border-b border-[#E4DFD6]">
-                <h2 id="csv-metrics-modal-title" className="text-lg font-bold text-[#171717]">
-                  Import Campaign Metrics CSV
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setCsvOpen(false)}
-                  className="text-[#76726A] hover:text-[#171717]"
-                  aria-label="Close modal"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <select
-                value={mCampaignId}
-                onChange={(e) => setMCampaignId(e.target.value)}
-                className="mm-input"
-              >
-                {campaigns.map((c) => (
-                  <option key={c._id} value={c._id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() =>
-                  setCsvText(
-                    'platform,date,impressions,clicks,conversions,engagement,spend,revenue\nInstagram,2026-12-01,1500,82,11,140,35,275\nWhatsApp,2026-12-02,420,95,18,160,15,410'
-                  )
-                }
-                className="text-xs font-semibold text-[#315BDB] hover:underline"
-              >
-                Load sample metrics CSV
-              </button>
-              <textarea
-                rows={5}
-                value={csvText}
-                onChange={(e) => setCsvText(e.target.value)}
-                className="mm-input font-mono text-xs"
-                placeholder="platform,date,impressions,clicks,conversions,engagement,spend,revenue"
-              />
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#E4DFD6]">
-                <button
-                  type="button"
-                  onClick={() => setCsvOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-[#52504C] border border-[#D6D0C4] rounded-lg hover:bg-[#ECE8DF]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleImportCsv}
-                  disabled={importingCsv || !csvText.trim()}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-[#315BDB] hover:bg-[#2649B8] disabled:opacity-50 rounded-lg"
-                >
-                  {importingCsv ? 'Importing...' : 'Import Metrics'}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <CsvMetricsModal
+        open={csvOpen}
+        onClose={() => setCsvOpen(false)}
+        campaigns={campaigns}
+        mCampaignId={mCampaignId}
+        setMCampaignId={setMCampaignId}
+        csvText={csvText}
+        setCsvText={setCsvText}
+        importingCsv={importingCsv}
+        onImportCsv={handleImportCsv}
+      />
     </div>
   );
 }

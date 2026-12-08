@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDebouncedValue } from '../hooks/useDebouncedValue.ts';
 import { motion, AnimatePresence } from 'motion/react';
 import { EASE_OUT_EXPO } from '../components/MotionPrimitives.tsx';
 import { Plus, Upload, Download, Search, Trash2, Users, X, ShieldCheck } from 'lucide-react';
@@ -40,6 +41,7 @@ export default function CustomersPage() {
   const [items, setItems] = useState<CustomerRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [segmentFilter, setSegmentFilter] = useState('');
   const [consentFilter, setConsentFilter] = useState('');
 
@@ -76,7 +78,7 @@ export default function CustomersPage() {
     try {
       const res = await apiClient.get('/customers', {
         params: {
-          search: search || undefined,
+          search: debouncedSearch || undefined,
           segmentCode: segmentFilter || undefined,
           consent: consentFilter || undefined,
         },
@@ -87,7 +89,7 @@ export default function CustomersPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, segmentFilter, consentFilter, showToast]);
+  }, [debouncedSearch, segmentFilter, consentFilter, showToast]);
 
   useEffect(() => {
     loadCustomers();
